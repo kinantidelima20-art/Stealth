@@ -6636,3 +6636,51 @@ html {
 :where([data-theme='dark']) [data-illustration] [stroke='#000'] {
     stroke: #3a3f45;
 }
+:where([data-theme='dark']) [data-illustration] .bg-slate-light-1 {
+    background-color: #111113;
+}
+:where([data-theme='dark']) [data-illustration] .bg-slate-light-2 {
+    background-color: #18191b;
+}
+:where([data-theme='dark']) [data-illustration] .bg-slate-light-3 {
+    background-color: #212225;
+}
+:where([data-theme='dark']) [data-illustration] .bg-slate-light-5 {
+    background-color: #2e3135;
+}
+:where([data-theme='dark']) [data-illustration] .bg-slate-light-6 {
+    background-color: #35393f;
+}
+:where([data-theme='dark']) [data-illustration] .text-slate-light-9 {
+    color: #9aa0a8;
+}
+:where([data-theme='dark']) [data-illustration] .text-slate-light-11 {
+    color: #b0b4ba;
+}
+:where([data-theme='dark']) [data-illustration] .text-slate-light-12 {
+    color: #edeef0;
+}
+:where([data-theme='dark']) [data-illustration] .border-slate-light-3 {
+    border-color: #212225;
+}
+:where([data-theme='dark']) [data-illustration] .border-slate-light-6 {
+    border-color: #272a2d;
+}
+:where([data-theme='dark']) [data-illustration] .border-slate-light-7 {
+    border-color: #2e3135;
+}
+:where([data-theme='dark']) [data-illustration] .border-slate-light-alpha-4 {
+    border-color: rgb(255 255 255 / 0.08);
+}
+:where([data-theme='dark']) [data-illustration] .border-slate-light-alpha-5 {
+    border-color: rgb(255 255 255 / 0.1);
+}
+:where([data-theme='dark']) [data-illustration] .border-slate-light-alpha-6 {
+    border-color: rgb(255 255 255 / 0.12);
+}
+:where([data-theme='dark']) [data-illustration] .border-slate-light-alpha-7 {
+    border-color: rgb(255 255 255 / 0.15);
+}
+:where([data-theme='dark']) [data-illustration] .bg-white\/70 {
+    background-color: rgb(17 17 19 / 0.7);
+}
