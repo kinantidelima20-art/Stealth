@@ -6321,8 +6321,8 @@
 
 /* dark theme vars from original stylesheet */
 [data-theme='dark'] {
-    --cloud-grid-color: var(--slate-dark-3)
---figure-panel:#191918;
+    --cloud-grid-color: var(--slate-dark-3);
+    --figure-panel: #191918;
     --figure-paper: #111110;
     --figure-frame: #31312e;
     --figure-band: #222221;
@@ -6455,4 +6455,148 @@ html {
     --color-surface: var(--color-shade-dark-0);
     --color-rule: var(--color-shade-dark-3);
     --color-hairline: var(--color-shade-dark-4);
+}
+
+/* Dark remap for product illustrations, menus and pricing cards */
+:where([data-theme='dark']) :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing) .bg-white {
+    background-color: #111113;
+}
+:where([data-theme='dark']) :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing) .bg-white\/50 {
+    background-color: rgb(17 17 19 / 0.55);
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .bg-\[\#F9F9FB\] {
+    background-color: #18191b;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .bg-\[\#fcfcfd\] {
+    background-color: #111113;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .bg-\[\#F0F0F3\] {
+    background-color: #212225;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .bg-\[\#F2FCFD\] {
+    background-color: #18191b;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .bg-\[\#d0d1d2\] {
+    background-color: #2e3135;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .bg-\[\#f3f4f6\] {
+    background-color: #212225;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .text-\[\#1C2024\] {
+    color: #edeef0;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .text-\[\#011E32\] {
+    color: #edeef0;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .text-\[\#60646C\],
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .text-\[\#60646c\] {
+    color: #b0b4ba;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .text-\[\#80838D\] {
+    color: #9aa0a8;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .text-\[\#8B8D98\],
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .text-\[\#8b8d98\] {
+    color: #9aa0a8;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [fill='#fcfcfd' i] {
+    fill: #111113;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [fill='#f9f9fb' i] {
+    fill: #18191b;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [fill='#e8e8ec' i] {
+    fill: #212225;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [fill='#f0f0f3' i] {
+    fill: #212225;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [fill='#60646c' i] {
+    fill: #b0b4ba;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [fill='#1c2024' i] {
+    fill: #edeef0;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [fill='#011e32' i] {
+    fill: #edeef0;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [stroke='#cdced6' i] {
+    stroke: #2e3135;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [stroke='#e0e1e6' i] {
+    stroke: #212225;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [stroke='#d9d9e0' i] {
+    stroke: #272a2d;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [stroke='#b9bbc6' i] {
+    stroke: #2e3135;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [stop-color='#f9f9fb' i] {
+    stop-color: #18191b;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [stop-color='#b9bbc6' i] {
+    stop-color: #2e3135;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [stroke='#fcfcfd' i] {
+    stroke: #2e3135;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [stroke='#f9f9fb' i] {
+    stroke: #2e3135;
 }
