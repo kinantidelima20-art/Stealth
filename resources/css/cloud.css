@@ -6684,3 +6684,15 @@ html {
 :where([data-theme='dark']) [data-illustration] .bg-white\/70 {
     background-color: rgb(17 17 19 / 0.7);
 }
+:where([data-theme='dark']) [data-illustration] [fill='#0a0a0a' i] {
+    fill: #edeef0;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#003' i] {
+    fill: #2e3135;
+}
+:where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7ab337f_-a)'],
+:where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7cb337f_-a)'],
+:where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7ab337f_-c)'],
+:where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7cb337f_-c)'] {
+    fill: #edeef0;
+}
