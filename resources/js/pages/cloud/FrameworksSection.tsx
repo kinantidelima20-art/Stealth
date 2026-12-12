@@ -122,6 +122,11 @@ export function FrameworksSection() {
         const teleportTimers = new Set<number>();
         let step = 0;
         const applyStep = (e: number) => {
+            // WAAPI fill/stroke overrides the dark-remap stylesheet, so resolve the dark palette here (matches cloud.css remap values).
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const slabFill = isDark ? '#18191b' : '#f9f9fb';
+            const slabAlt = isDark ? '#212225' : '#f0f0f3';
+            const backStroke = isDark ? '#2e3135' : '#cdced6';
             teleportTimers.forEach((t) => window.clearTimeout(t));
             teleportTimers.clear();
             const wrapCards: Card[] = [];
@@ -176,10 +181,7 @@ export function FrameworksSection() {
                     if (card.slab) {
                         play(
                             card.slab,
-                            [
-                                { fill: prevSlot === 1 ? '#f0f0f3' : '#f9f9fb' },
-                                { fill: slot === 1 ? '#f0f0f3' : '#f9f9fb' },
-                            ],
+                            [{ fill: prevSlot === 1 ? slabAlt : slabFill }, { fill: slot === 1 ? slabAlt : slabFill }],
                             { duration: 600, easing: 'ease-in-out' },
                         );
                     }
@@ -259,7 +261,7 @@ export function FrameworksSection() {
                     });
                     if (card.frontOutline) {
                         if (slot === 0) {
-                            play(card.frontOutline, [{ stroke: '#cdced6' }, { stroke: '#8b8d98' }], {
+                            play(card.frontOutline, [{ stroke: backStroke }, { stroke: '#8b8d98' }], {
                                 duration: 500,
                                 delay: 300,
                                 easing: 'ease-in-out',
@@ -267,7 +269,7 @@ export function FrameworksSection() {
                         } else if (didWrap) {
                             play(
                                 card.frontOutline,
-                                [{ stroke: '#cdced6' }],
+                                [{ stroke: backStroke }],
                                 {
                                     duration: 0,
                                     delay: 600,
@@ -276,7 +278,7 @@ export function FrameworksSection() {
                                 true,
                             );
                         } else {
-                            play(card.frontOutline, [{ stroke: '#cdced6' }], { duration: 0 });
+                            play(card.frontOutline, [{ stroke: backStroke }], { duration: 0 });
                         }
                     }
                 });
@@ -294,8 +296,8 @@ export function FrameworksSection() {
                     outlinePath,
                     [
                         { stroke: '#8b8d98' },
-                        { stroke: '#cdced6', offset: 0.103 },
-                        { stroke: '#cdced6', offset: 0.897 },
+                        { stroke: backStroke, offset: 0.103 },
+                        { stroke: backStroke, offset: 0.897 },
                         { stroke: '#8b8d98' },
                     ],
                     { duration: 1450, easing: 'ease-in-out' },
@@ -360,10 +362,91 @@ export function FrameworksSection() {
             else if (inView) start();
         };
         document.addEventListener('visibilitychange', onVis);
+
+        // --- Agent logo carousel (original: step every 3s while in view, signed-offset 3d positions) ---
+        const carousel = root.querySelector<HTMLElement>('[class*="perspective-normal"]');
+        const agentStage = carousel?.querySelector<HTMLElement>('[style*="preserve-3d"]');
+        const agentCards = agentStage
+            ? [...agentStage.children].filter((c): c is HTMLElement => c instanceof HTMLElement)
+            : [];
+        const AGENT_POS = [
+            { x: 0, z: 0, opacity: 1, contentOpacity: 1 },
+            { x: 87, z: -167, opacity: 1, contentOpacity: 0.5 },
+            { x: 203, z: -362, opacity: 1, contentOpacity: 0.25 },
+            { x: 326, z: -590, opacity: 0, contentOpacity: 0.25 },
+        ];
+        const AGENT_ACTIVE = [
+            'border-[#0057ff]',
+            'bg-[#e9f3ff]',
+            '[--fill-muted:#e9f3ff]',
+            '[--fill:#c7e1ff]',
+            '[--stroke:#0057ff]',
+        ];
+        const AGENT_INACTIVE = [
+            'border-[#8B8D98]',
+            'bg-white',
+            '[--fill-muted:#b9bbc6]',
+            '[--fill:#60646c]',
+            '[--stroke:transparent]',
+        ];
+        let agentStep = 1;
+        const applyAgentStep = () => {
+            const j = agentCards.length;
+            if (!j) return;
+            agentCards.forEach((card, t) => {
+                let n = (((t - agentStep) % j) + j) % j;
+                if (n > j / 2) n -= j;
+                const pos = AGENT_POS[Math.min(Math.abs(n), AGENT_POS.length - 1)];
+                const timing = `0.5s cubic-bezier(0.645, 0.045, 0.355, 1) ${(n + Math.floor(j / 2)) * 0.1}s`;
+                card.style.transition = `transform ${timing}, opacity ${timing}, border-color ${timing}, background-color ${timing}`;
+                card.style.transform = `translate3d(${Math.sign(n) * pos.x}px, 0px, ${pos.z}px)`;
+                card.style.opacity = String(pos.opacity);
+                card.classList.remove(...(n === 0 ? AGENT_INACTIVE : AGENT_ACTIVE));
+                card.classList.add(...(n === 0 ? AGENT_ACTIVE : AGENT_INACTIVE));
+                const content = card.firstElementChild?.firstElementChild as HTMLElement | undefined;
+                if (content) {
+                    content.style.transition = `opacity ${timing}`;
+                    content.style.opacity = String(pos.contentOpacity);
+                }
+            });
+        };
+        let agentInterval = 0;
+        let agentInView = false;
+        const agentStart = () => {
+            if (agentInterval || document.hidden || !agentCards.length) return;
+            agentInterval = window.setInterval(() => {
+                agentStep += 1;
+                applyAgentStep();
+            }, 3000);
+        };
+        const agentStop = () => {
+            if (agentInterval) window.clearInterval(agentInterval);
+            agentInterval = 0;
+        };
+        const agentIo = new IntersectionObserver(
+            ([entry]) => {
+                agentInView = entry.isIntersecting;
+                carousel?.classList.toggle('[--play-state:paused]', !agentInView);
+                carousel?.classList.toggle('[--play-state:running]', agentInView);
+                if (agentInView) agentStart();
+                else agentStop();
+            },
+            { threshold: 0 },
+        );
+        if (carousel) agentIo.observe(carousel);
+        const onVisAgent = () => {
+            if (document.hidden) agentStop();
+            else if (agentInView) agentStart();
+        };
+        document.addEventListener('visibilitychange', onVisAgent);
+
         return () => {
             io.disconnect();
             document.removeEventListener('visibilitychange', onVis);
             stop();
+            agentIo.disconnect();
+            document.removeEventListener('visibilitychange', onVisAgent);
+            agentStop();
             teleportTimers.forEach((t) => window.clearTimeout(t));
             illus.querySelectorAll('*').forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
         };

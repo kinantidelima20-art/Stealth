@@ -156,6 +156,48 @@ export function DeploySection() {
             });
         renderCalc();
 
+        // --- PR preview reveal (original: once in view, staggered blur-up) ---
+        const previewSvg = [...root.querySelectorAll<SVGSVGElement>('svg')].find((s) =>
+            s.textContent.includes('ben_tyrer'),
+        );
+        const previewGroups = previewSvg ? [...previewSvg.querySelectorAll(':scope > g > g')] : [];
+        if (previewSvg && previewGroups.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const PREVIEW_DELAYS = [0, 0.6, 1.4, 2, 2.5, 3];
+            previewGroups.forEach((g) => {
+                g.animate([{ opacity: 0, transform: 'translateY(6px)', filter: 'blur(4px)' }], {
+                    duration: 0,
+                    fill: 'both',
+                });
+            });
+            const pio = new IntersectionObserver(
+                ([entry]) => {
+                    if (!entry.isIntersecting) return;
+                    pio.disconnect();
+                    previewGroups.forEach((g, i) => {
+                        g.getAnimations().forEach((a) => a.cancel());
+                        g.animate(
+                            [
+                                { opacity: 0, transform: 'translateY(6px)', filter: 'blur(4px)' },
+                                { opacity: 1, transform: 'translateY(0px)', filter: 'blur(0px)' },
+                            ],
+                            {
+                                duration: 500,
+                                delay: (PREVIEW_DELAYS[i] ?? i * 0.5) * 1000,
+                                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                                fill: 'both',
+                            },
+                        );
+                    });
+                },
+                { threshold: 0.3 },
+            );
+            pio.observe(previewSvg);
+            cleanups.push(() => {
+                pio.disconnect();
+                previewGroups.forEach((g) => g.getAnimations().forEach((a) => a.cancel()));
+            });
+        }
+
         return () => {
             cleanups.forEach((fn) => fn());
         };

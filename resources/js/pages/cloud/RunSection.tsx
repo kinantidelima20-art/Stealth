@@ -352,6 +352,69 @@ export function RunSection() {
             cleanups.push(() => sio.disconnect());
         }
 
+        // --- Alert stack cycle (original: step every 5s while in view) ---
+        const alertWrap = [...root.querySelectorAll<HTMLElement>('div')].find((d) =>
+            d.className.includes('relative mt-4 h-16'),
+        );
+        const alertCards = alertWrap
+            ? ([...alertWrap.children].filter((c) => c instanceof HTMLElement) as HTMLElement[])
+            : [];
+        if (alertWrap && alertCards.length) {
+            let alertStep = 0;
+            const applyAlerts = () => {
+                const len = alertCards.length;
+                const o = ((alertStep % len) + len) % len;
+                const prevO = (((alertStep - 1) % len) + len) % len;
+                alertCards.forEach((card, t) => {
+                    const i = (o - t + len) % len;
+                    const prevI = (prevO - t + len) % len;
+                    card.style.zIndex = String(len - i);
+                    card.getAnimations().forEach((a) => a.cancel());
+                    card.animate(
+                        [
+                            { transform: `translateY(${prevI * -12}px) scale(${1 - prevI * 0.08})` },
+                            { transform: `translateY(${i * -12}px) scale(${1 - i * 0.08})` },
+                        ],
+                        { duration: reduced ? 0 : 500, easing: 'ease-in-out', fill: 'both' },
+                    );
+                    card.firstElementChild?.classList.toggle('opacity-0', i !== 0);
+                });
+            };
+            let alertInterval = 0;
+            let alertInView = false;
+            const alertStart = () => {
+                if (alertInterval || document.hidden) return;
+                alertInterval = window.setInterval(() => {
+                    alertStep += 1;
+                    applyAlerts();
+                }, 5000);
+            };
+            const alertStop = () => {
+                if (alertInterval) window.clearInterval(alertInterval);
+                alertInterval = 0;
+            };
+            const alertIo = new IntersectionObserver(
+                ([entry]) => {
+                    alertInView = entry.isIntersecting;
+                    if (alertInView) alertStart();
+                    else alertStop();
+                },
+                { threshold: 0 },
+            );
+            alertIo.observe(alertWrap);
+            const onAlertVis = () => {
+                if (document.hidden) alertStop();
+                else if (alertInView) alertStart();
+            };
+            document.addEventListener('visibilitychange', onAlertVis);
+            cleanups.push(() => {
+                alertIo.disconnect();
+                document.removeEventListener('visibilitychange', onAlertVis);
+                alertStop();
+                alertCards.forEach((c) => c.getAnimations().forEach((a) => a.cancel()));
+            });
+        }
+
         return () => {
             cleanups.forEach((fn) => fn());
             if (interval) window.clearInterval(interval);
