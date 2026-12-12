@@ -6600,3 +6600,39 @@ html {
     [stroke='#f9f9fb' i] {
     stroke: #2e3135;
 }
+:where([data-theme='dark']) [data-illustration] [fill='#fff' i] {
+    fill: #111113;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#e2f3fe' i] {
+    fill: #16232e;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#11181c' i] {
+    fill: #edeef0;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#f7f8fa' i] {
+    fill: #18191b;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#f6f8fa' i] {
+    fill: #18191b;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#f0f1f2' i] {
+    fill: #212225;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#b3d7fc' i] {
+    fill: #2e3135;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#d1d9e0' i] {
+    fill: #2e3135;
+}
+:where([data-theme='dark']) [data-illustration] [fill='#000'] {
+    fill: #edeef0;
+}
+:where([data-theme='dark']) [data-illustration] [stroke='#b3d7fc' i] {
+    stroke: #2e3135;
+}
+:where([data-theme='dark']) [data-illustration] [stroke='#d1d9e0' i] {
+    stroke: #2e3135;
+}
+:where([data-theme='dark']) [data-illustration] [stroke='#000'] {
+    stroke: #3a3f45;
+}
