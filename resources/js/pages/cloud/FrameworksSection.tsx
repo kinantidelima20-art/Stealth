@@ -1666,7 +1666,7 @@ export function FrameworksSection() {
                                         </div>
                                     </div>
                                     <div
-                                        className="absolute top-1/2 left-1/2 -mt-[66px] -ml-[66px] size-[132px] rounded-[2px] border p-[3px] [&_path]:transition-[fill,stroke] [&_path]:delay-300 [&_path]:duration-500 [&_path]:ease-in-out motion-reduce:[&_path]:transition-none border-[#0057ff] bg-[#e9f3ff] [--fill-muted:#e9f3ff] [--fill:#c7e1ff] [--stroke:#0057ff]"
+                                        className="absolute top-1/2 left-1/2 -mt-[66px] -ml-[66px] size-[132px] rounded-[2px] border p-[3px] [&_path]:transition-[fill,stroke] [&_path]:delay-300 [&_path]:duration-500 [&_path]:ease-in-out motion-reduce:[&_path]:transition-none border-[#D97757] bg-[#f7e3d8] [--fill-muted:#f7e3d8] [--fill:#F6CDB4] [--stroke:#D97757]"
                                         style={
                                             {
                                                 transform: 'translate3d(0px, 0px, 0px)',
