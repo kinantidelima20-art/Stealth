@@ -30,6 +30,9 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			// Traefik runs on the stealth-edge Docker network (see docker-compose.yml).
+			m.Proxies = []string{"172.30.0.0/24"}
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
