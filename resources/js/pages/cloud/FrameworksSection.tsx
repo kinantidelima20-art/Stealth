@@ -35,7 +35,46 @@ export function FrameworksSection() {
             const name = LOGO_BY_TRANSFORM[g.getAttribute('transform') || ''];
             if (name && !bank.has(name)) bank.set(name, g);
         });
-        type Card = { outer: SVGGElement; inner: SVGGElement | null; logoY: Element | null; r: number };
+        // Cloned logos carry gradient defs; rewrite ids so duplicates never shadow each other.
+        let cloneSeq = 0;
+        const cloneLogo = (tpl: Element) => {
+            const clone = tpl.cloneNode(true) as Element;
+            cloneSeq += 1;
+            const suffix = `__s${cloneSeq}`;
+            const ids = new Map<string, string>();
+            [clone, ...clone.querySelectorAll('[id]')].forEach((el) => {
+                const id = el.getAttribute('id');
+                if (id) {
+                    ids.set(id, id + suffix);
+                    el.setAttribute('id', id + suffix);
+                }
+            });
+            if (ids.size) {
+                [clone, ...clone.querySelectorAll('*')].forEach((el) => {
+                    for (const attr of el.attributes) {
+                        let v = attr.value;
+                        ids.forEach((nid, oid) => {
+                            v = v.split(`url(#${oid})`).join(`url(#${nid})`);
+                            if (v === `#${oid}`) v = `#${nid}`;
+                        });
+                        if (v !== attr.value) el.setAttribute(attr.name, v);
+                    }
+                });
+            }
+            return clone;
+        };
+        const EDGE_DS = ['M133 141.5l21 11.75', 'M175 165l-21-11.75'];
+        const TICK_DS = ['M70 57l-7 4', 'M140 97l-7 4', 'M140 177l-7 4'];
+        type Card = {
+            outer: SVGGElement;
+            inner: SVGGElement | null;
+            logoY: Element | null;
+            r: number;
+            slab: SVGPathElement | null;
+            edges: SVGPathElement[];
+            ticks: SVGPathElement[];
+            frontOutline: SVGPathElement | null;
+        };
         const stackCards: Card[][] = stacks.map((stack) => {
             const cards = [...stack.children].filter((c) => c.tagName === 'g') as unknown as SVGGElement[];
             return cards.map((outer, ci) => {
@@ -44,7 +83,25 @@ export function FrameworksSection() {
                 ) as SVGGElement | undefined;
                 const inner = (clipG?.firstElementChild as SVGGElement | undefined) ?? null;
                 const logoY = inner?.querySelector('g[transform^="matrix(-1"]') ?? null;
-                return { outer, inner, logoY, r: 3 - ci };
+                const directPaths = [...outer.children].filter((c): c is SVGPathElement => c.tagName === 'path');
+                const edges = directPaths.filter((p) => EDGE_DS.includes(p.getAttribute('d') || ''));
+                const ticks = directPaths.filter((p) => TICK_DS.includes(p.getAttribute('d') || ''));
+                // Snapshot encodes hidden ticks/edges as dasharray "0 1"; normalize to "1 1" + offset so WAAPI can draw them in on front arrival.
+                [...ticks, ...edges].forEach((p) => {
+                    const visible = p.getAttribute('stroke-dasharray') === '1 1';
+                    p.setAttribute('stroke-dasharray', '1 1');
+                    p.style.strokeDashoffset = visible ? '0' : '1';
+                });
+                return {
+                    outer,
+                    inner,
+                    logoY,
+                    r: 3 - ci,
+                    slab: directPaths.find((p) => p.getAttribute('d') === 'm70 57 70 40v80l-70-40z') ?? null,
+                    edges,
+                    ticks,
+                    frontOutline: directPaths.find((p) => p.getAttribute('d') === 'm70 57 70 40v80') ?? null,
+                };
             });
         });
         const X = (r: number, e: number) => (((r - e) % 4) + 4) % 4;
@@ -57,89 +114,208 @@ export function FrameworksSection() {
             connector.setAttribute('pathLength', '1');
             connector.style.strokeDasharray = '1px';
         }
+        // Replace (never stack) WAAPI animations per element; fill "both" covers delay windows with explicit from-values.
+        const play = (el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions, keepOthers = false) => {
+            if (!keepOthers) el.getAnimations().forEach((a) => a.cancel());
+            return el.animate(frames, { ...opts, fill: opts.fill ?? 'both' });
+        };
+        const teleportTimers = new Set<number>();
         let step = 0;
         const applyStep = (e: number) => {
+            teleportTimers.forEach((t) => window.clearTimeout(t));
+            teleportTimers.clear();
+            const wrapCards: Card[] = [];
+            // Paint order must follow slot (back first), except the wrapping card rides on top until it teleports back.
+            const applyOrder = (teleported: Set<Card>) => {
+                stacks.forEach((stack, si) => {
+                    const key = (card: Card) => {
+                        const slot = X(card.r, e);
+                        const didWrap = X(card.r, e - 1) === 0 && slot === 3;
+                        return didWrap && !teleported.has(card) ? -1 : slot;
+                    };
+                    [...stackCards[si]]
+                        .sort((a, b) => key(b) - key(a))
+                        .forEach((card) => stack.appendChild(card.outer));
+                });
+            };
+            applyOrder(new Set());
             stackCards.forEach((cards, si) => {
                 cards.forEach((card) => {
                     const slot = X(card.r, e);
                     const prevSlot = X(card.r, e - 1);
                     const didWrap = prevSlot === 0 && slot === 3;
+                    if (didWrap) wrapCards.push(card);
                     const c = slot * 8.75;
                     const l = slot * -5;
                     if (card.logoY) {
                         const logoName = LOGO_SEQ[(didWrap ? e - 1 : e + slot) % 6][si];
                         const tpl = bank.get(logoName);
-                        if (tpl) card.logoY.replaceChildren(tpl.cloneNode(true));
+                        if (tpl) card.logoY.replaceChildren(cloneLogo(tpl));
                     }
                     if (didWrap) {
-                        card.outer.animate(
+                        play(
+                            card.outer,
                             [
                                 { transform: 'translate(0px, 0px)', opacity: 1 },
                                 { transform: 'translate(-17.5px, 10px)', opacity: 0, offset: 0.5 },
                                 { transform: `translate(${c}px, ${l}px)`, opacity: 0, offset: 0.52 },
                                 { transform: `translate(${c}px, ${l}px)`, opacity: 1 },
                             ],
-                            { duration: 1200, easing: 'ease-in-out', fill: 'forwards' },
+                            { duration: 1200, easing: 'ease-in-out' },
                         );
                     } else {
-                        card.outer.animate(
+                        play(
+                            card.outer,
                             [
                                 { transform: `translate(${prevSlot * 8.75}px, ${prevSlot * -5}px)`, opacity: 1 },
                                 { transform: `translate(${c}px, ${l}px)`, opacity: 1 },
                             ],
-                            { duration: 600, easing: 'ease-in-out', fill: 'forwards' },
+                            { duration: 600, easing: 'ease-in-out' },
+                        );
+                    }
+                    if (card.slab) {
+                        play(
+                            card.slab,
+                            [
+                                { fill: prevSlot === 1 ? '#f0f0f3' : '#f9f9fb' },
+                                { fill: slot === 1 ? '#f0f0f3' : '#f9f9fb' },
+                            ],
+                            { duration: 600, easing: 'ease-in-out' },
                         );
                     }
                     if (card.inner) {
                         if (slot === 0) {
-                            card.inner.animate(
+                            play(
+                                card.inner,
                                 [{ transform: 'translate(7px, -4px)' }, { transform: 'translate(0px, 0px)' }],
-                                {
-                                    duration: 700,
-                                    delay: 300,
-                                    easing: 'ease-out',
-                                    fill: 'forwards',
-                                },
+                                { duration: 700, delay: 300, easing: 'ease-out' },
                             );
-                            card.inner.animate([{ opacity: 0 }, { opacity: 1 }], {
-                                duration: 250,
+                            play(
+                                card.inner,
+                                [{ opacity: 0 }, { opacity: 1 }],
+                                {
+                                    duration: 250,
+                                    delay: 300,
+                                    easing: 'ease-in-out',
+                                },
+                                true,
+                            );
+                        } else if (didWrap) {
+                            // Keep the front face through the wrap slide-out; it is hidden once the slab teleports back at 600ms.
+                            play(
+                                card.inner,
+                                [{ transform: 'translate(7px, -4px)', opacity: 0 }],
+                                { duration: 0, delay: 600, fill: 'forwards' },
+                                true,
+                            );
+                        } else {
+                            play(card.inner, [{ transform: 'translate(7px, -4px)', opacity: 0 }], {
+                                duration: 0,
+                            });
+                        }
+                    }
+                    card.ticks.forEach((p) => {
+                        if (slot === 0) {
+                            play(p, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
+                                duration: 700,
+                                delay: 300,
+                                easing: 'ease-out',
+                            });
+                        } else if (didWrap) {
+                            play(p, [{ strokeDashoffset: 1 }], { duration: 0, delay: 600, fill: 'forwards' }, true);
+                        } else {
+                            play(p, [{ strokeDashoffset: 1 }], { duration: 0 });
+                        }
+                    });
+                    card.edges.forEach((p) => {
+                        if (slot === 0) {
+                            play(p, [{ transform: 'translate(7px, -4px)' }, { transform: 'translate(0px, 0px)' }], {
+                                duration: 700,
+                                delay: 300,
+                                easing: 'ease-out',
+                            });
+                            play(
+                                p,
+                                [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+                                {
+                                    duration: 250,
+                                    delay: 600,
+                                    easing: 'ease-in',
+                                },
+                                true,
+                            );
+                        } else if (didWrap) {
+                            play(
+                                p,
+                                [{ transform: 'translate(7px, -4px)', strokeDashoffset: 1 }],
+                                { duration: 0, delay: 600, fill: 'forwards' },
+                                true,
+                            );
+                        } else {
+                            play(p, [{ transform: 'translate(7px, -4px)', strokeDashoffset: 1 }], {
+                                duration: 0,
+                            });
+                        }
+                    });
+                    if (card.frontOutline) {
+                        if (slot === 0) {
+                            play(card.frontOutline, [{ stroke: '#cdced6' }, { stroke: '#8b8d98' }], {
+                                duration: 500,
                                 delay: 300,
                                 easing: 'ease-in-out',
-                                fill: 'forwards',
                             });
+                        } else if (didWrap) {
+                            play(
+                                card.frontOutline,
+                                [{ stroke: '#cdced6' }],
+                                {
+                                    duration: 0,
+                                    delay: 600,
+                                    fill: 'forwards',
+                                },
+                                true,
+                            );
                         } else {
-                            card.inner.animate([{ transform: 'translate(7px, -4px)', opacity: 0 }], {
-                                duration: 0,
-                                fill: 'forwards',
-                            });
+                            play(card.frontOutline, [{ stroke: '#cdced6' }], { duration: 0 });
                         }
                     }
                 });
             });
+            if (wrapCards.length) {
+                // 624ms = teleport keyframe (opacity 0); reorder in the invisible window, matching the original onUpdate x>0 flip.
+                const timer = window.setTimeout(() => {
+                    teleportTimers.delete(timer);
+                    applyOrder(new Set(wrapCards));
+                }, 612);
+                teleportTimers.add(timer);
+            }
             if (outlinePath) {
-                outlinePath.animate(
+                play(
+                    outlinePath,
                     [
                         { stroke: '#8b8d98' },
                         { stroke: '#cdced6', offset: 0.103 },
                         { stroke: '#cdced6', offset: 0.897 },
                         { stroke: '#8b8d98' },
                     ],
-                    { duration: 1450, easing: 'ease-in-out', fill: 'forwards' },
+                    { duration: 1450, easing: 'ease-in-out' },
                 );
             }
             if (importingG) {
-                importingG.animate(
+                play(
+                    importingG,
                     [
                         { opacity: 1 },
                         { opacity: 0.65, offset: 0.103 },
                         { opacity: 0.65, offset: 0.897 },
                         { opacity: 1 },
                     ],
-                    { duration: 1450, easing: 'ease-in-out', fill: 'forwards' },
+                    { duration: 1450, easing: 'ease-in-out' },
                 );
             }
             if (connector) {
-                connector.animate(
+                play(
+                    connector,
                     [
                         { strokeDashoffset: 0, easing: 'linear' },
                         { strokeDashoffset: 0, offset: 0.154, easing: 'linear' },
@@ -147,38 +323,49 @@ export function FrameworksSection() {
                         { strokeDashoffset: 1, offset: 0.654, easing: 'ease-out' },
                         { strokeDashoffset: 0 },
                     ],
-                    { duration: 1300, fill: 'forwards' },
+                    { duration: 1300 },
                 );
-                connector.animate(
+                play(
+                    connector,
                     [{ opacity: 1 }, { opacity: 0, offset: 0.235 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }],
-                    { duration: 850, easing: 'ease-in-out', fill: 'forwards' },
+                    { duration: 850, easing: 'ease-in-out' },
+                    true,
                 );
             }
         };
         let interval = 0;
+        let inView = false;
+        const start = () => {
+            if (interval || document.hidden) return;
+            interval = window.setInterval(() => {
+                step += 1;
+                applyStep(step);
+            }, 2500);
+        };
+        const stop = () => {
+            if (interval) window.clearInterval(interval);
+            interval = 0;
+        };
         const io = new IntersectionObserver(
             ([entry]) => {
-                if (entry.isIntersecting && !interval && !document.hidden) {
-                    interval = window.setInterval(() => {
-                        step += 1;
-                        applyStep(step);
-                    }, 2500);
-                }
+                inView = entry.isIntersecting;
+                if (inView) start();
+                else stop();
             },
-            { threshold: 0.75 },
+            { threshold: 0 },
         );
         io.observe(illus);
         const onVis = () => {
-            if (document.hidden) {
-                if (interval) window.clearInterval(interval);
-                interval = 0;
-            }
+            if (document.hidden) stop();
+            else if (inView) start();
         };
         document.addEventListener('visibilitychange', onVis);
         return () => {
             io.disconnect();
             document.removeEventListener('visibilitychange', onVis);
-            if (interval) window.clearInterval(interval);
+            stop();
+            teleportTimers.forEach((t) => window.clearTimeout(t));
+            illus.querySelectorAll('*').forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
         };
     }, []);
 
