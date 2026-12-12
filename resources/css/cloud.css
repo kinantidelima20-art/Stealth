@@ -6441,3 +6441,18 @@ html {
     font-weight: 100 900;
     src: url(/fonts/cloud/InterVariable-Latin-BTpJ4k8I.woff2) format('woff2-variations');
 }
+
+* {
+    --color-surface: var(--color-shade-light-1);
+    --color-rule: var(--color-shade-light-4);
+    --color-hairline: var(--color-shade-light-6);
+}
+:where(
+    [data-theme='dark'],
+    [data-theme='dark'] :not([data-theme='dark'] [data-theme='light'] *),
+    [data-theme='dark'] [data-theme='light'] [data-theme='dark'] *
+) {
+    --color-surface: var(--color-shade-dark-0);
+    --color-rule: var(--color-shade-dark-3);
+    --color-hairline: var(--color-shade-dark-4);
+}

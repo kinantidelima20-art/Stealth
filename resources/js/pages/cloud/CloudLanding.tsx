@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { useTheme } from 'next-themes';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 import { AnnouncementBar } from './AnnouncementBar';
 import { CustomersSection } from './CustomersSection';
@@ -36,12 +36,20 @@ const BODY_CLASSES = [
 
 export default function CloudLanding() {
     const [showAnnouncement, setShowAnnouncement] = useState(true);
-    const { setTheme } = useTheme();
+    const { resolvedTheme, setTheme } = useTheme();
+
+    useLayoutEffect(() => {
+        setTheme('system');
+    }, [setTheme]);
+
+    useLayoutEffect(() => {
+        if (resolvedTheme) {
+            document.documentElement.setAttribute('data-theme', resolvedTheme);
+            document.documentElement.setAttribute('color-theme', resolvedTheme);
+        }
+    }, [resolvedTheme]);
 
     useEffect(() => {
-        setTheme('light');
-        document.documentElement.setAttribute('data-theme', 'light');
-        document.documentElement.setAttribute('color-theme', 'light');
         document.body.classList.add(...BODY_CLASSES);
         document.body.setAttribute('data-palette', 'slate');
         return () => {
@@ -53,7 +61,7 @@ export default function CloudLanding() {
     return (
         <>
             <Head title="Managed Laravel, Rust, Rails & Python hosting | Laravel Cloud">
-                <meta name="color-scheme" content="light" />
+                <meta name="color-scheme" content="light dark" />
                 <meta name="theme-color" content="#00001e" />
                 <meta
                     name="description"
