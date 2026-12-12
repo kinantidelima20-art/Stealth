@@ -1,6 +1,190 @@
+import { useEffect, useRef } from 'react';
+
 export function FrameworksSection() {
+    const rootRef = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!root) return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const illus = [...root.querySelectorAll<HTMLElement>('[data-illustration]')].find((el) =>
+            el.textContent.includes('Importing'),
+        );
+        if (!illus) return;
+        const mirror = illus.querySelector<SVGGElement>('svg > g');
+        if (!mirror) return;
+        const stacks = [...mirror.querySelectorAll(':scope > g[transform^="translate("]')];
+        if (stacks.length < 2) return;
+        const LOGO_SEQ = [
+            ['next', 'laravel'],
+            ['nuxt', 'symfony'],
+            ['next', 'express'],
+            ['nuxt', 'laravel'],
+            ['next', 'symfony'],
+            ['nuxt', 'express'],
+        ] as const;
+        const LOGO_BY_TRANSFORM: Record<string, string> = {
+            'translate(82 95)': 'next',
+            'translate(79.5 101)': 'nuxt',
+            'translate(81 96)': 'laravel',
+            'translate(80 95)': 'express',
+            'translate(81.5 105)': 'symfony',
+        };
+        const bank = new Map<string, Element>();
+        illus.querySelectorAll('g[transform^="translate("]').forEach((g) => {
+            const name = LOGO_BY_TRANSFORM[g.getAttribute('transform') || ''];
+            if (name && !bank.has(name)) bank.set(name, g);
+        });
+        type Card = { outer: SVGGElement; inner: SVGGElement | null; logoY: Element | null; r: number };
+        const stackCards: Card[][] = stacks.map((stack) => {
+            const cards = [...stack.children].filter((c) => c.tagName === 'g') as unknown as SVGGElement[];
+            return cards.map((outer, ci) => {
+                const clipG = [...outer.children].find(
+                    (c) => c.tagName === 'g' && (c.getAttribute('clip-path') || '').startsWith('url('),
+                ) as SVGGElement | undefined;
+                const inner = (clipG?.firstElementChild as SVGGElement | undefined) ?? null;
+                const logoY = inner?.querySelector('g[transform^="matrix(-1"]') ?? null;
+                return { outer, inner, logoY, r: 3 - ci };
+            });
+        });
+        const X = (r: number, e: number) => (((r - e) % 4) + 4) % 4;
+        const outlinePath = mirror.querySelector(
+            'path[d="m322 145 7-4v32L168 17l-7 4v32zM161 21l161 92m7-4-7 4m0 0v32"]',
+        );
+        const importingG = mirror.querySelector('g[transform^="matrix(-1 -1.1547 0 1 483"]');
+        const connector = mirror.querySelector('path[d="M154 153l84-48v-16"]') as SVGPathElement | null;
+        if (connector) {
+            connector.setAttribute('pathLength', '1');
+            connector.style.strokeDasharray = '1px';
+        }
+        let step = 0;
+        const applyStep = (e: number) => {
+            stackCards.forEach((cards, si) => {
+                cards.forEach((card) => {
+                    const slot = X(card.r, e);
+                    const prevSlot = X(card.r, e - 1);
+                    const didWrap = prevSlot === 0 && slot === 3;
+                    const c = slot * 8.75;
+                    const l = slot * -5;
+                    if (card.logoY) {
+                        const logoName = LOGO_SEQ[(didWrap ? e - 1 : e + slot) % 6][si];
+                        const tpl = bank.get(logoName);
+                        if (tpl) card.logoY.replaceChildren(tpl.cloneNode(true));
+                    }
+                    if (didWrap) {
+                        card.outer.animate(
+                            [
+                                { transform: 'translate(0px, 0px)', opacity: 1 },
+                                { transform: 'translate(-17.5px, 10px)', opacity: 0, offset: 0.5 },
+                                { transform: `translate(${c}px, ${l}px)`, opacity: 0, offset: 0.52 },
+                                { transform: `translate(${c}px, ${l}px)`, opacity: 1 },
+                            ],
+                            { duration: 1200, easing: 'ease-in-out', fill: 'forwards' },
+                        );
+                    } else {
+                        card.outer.animate(
+                            [
+                                { transform: `translate(${prevSlot * 8.75}px, ${prevSlot * -5}px)`, opacity: 1 },
+                                { transform: `translate(${c}px, ${l}px)`, opacity: 1 },
+                            ],
+                            { duration: 600, easing: 'ease-in-out', fill: 'forwards' },
+                        );
+                    }
+                    if (card.inner) {
+                        if (slot === 0) {
+                            card.inner.animate(
+                                [{ transform: 'translate(7px, -4px)' }, { transform: 'translate(0px, 0px)' }],
+                                {
+                                    duration: 700,
+                                    delay: 300,
+                                    easing: 'ease-out',
+                                    fill: 'forwards',
+                                },
+                            );
+                            card.inner.animate([{ opacity: 0 }, { opacity: 1 }], {
+                                duration: 250,
+                                delay: 300,
+                                easing: 'ease-in-out',
+                                fill: 'forwards',
+                            });
+                        } else {
+                            card.inner.animate([{ transform: 'translate(7px, -4px)', opacity: 0 }], {
+                                duration: 0,
+                                fill: 'forwards',
+                            });
+                        }
+                    }
+                });
+            });
+            if (outlinePath) {
+                outlinePath.animate(
+                    [
+                        { stroke: '#8b8d98' },
+                        { stroke: '#cdced6', offset: 0.103 },
+                        { stroke: '#cdced6', offset: 0.897 },
+                        { stroke: '#8b8d98' },
+                    ],
+                    { duration: 1450, easing: 'ease-in-out', fill: 'forwards' },
+                );
+            }
+            if (importingG) {
+                importingG.animate(
+                    [
+                        { opacity: 1 },
+                        { opacity: 0.65, offset: 0.103 },
+                        { opacity: 0.65, offset: 0.897 },
+                        { opacity: 1 },
+                    ],
+                    { duration: 1450, easing: 'ease-in-out', fill: 'forwards' },
+                );
+            }
+            if (connector) {
+                connector.animate(
+                    [
+                        { strokeDashoffset: 0, easing: 'linear' },
+                        { strokeDashoffset: 0, offset: 0.154, easing: 'linear' },
+                        { strokeDashoffset: 1, offset: 0.192, easing: 'linear' },
+                        { strokeDashoffset: 1, offset: 0.654, easing: 'ease-out' },
+                        { strokeDashoffset: 0 },
+                    ],
+                    { duration: 1300, fill: 'forwards' },
+                );
+                connector.animate(
+                    [{ opacity: 1 }, { opacity: 0, offset: 0.235 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }],
+                    { duration: 850, easing: 'ease-in-out', fill: 'forwards' },
+                );
+            }
+        };
+        let interval = 0;
+        const io = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting && !interval && !document.hidden) {
+                    interval = window.setInterval(() => {
+                        step += 1;
+                        applyStep(step);
+                    }, 2500);
+                }
+            },
+            { threshold: 0.75 },
+        );
+        io.observe(illus);
+        const onVis = () => {
+            if (document.hidden) {
+                if (interval) window.clearInterval(interval);
+                interval = 0;
+            }
+        };
+        document.addEventListener('visibilitychange', onVis);
+        return () => {
+            io.disconnect();
+            document.removeEventListener('visibilitychange', onVis);
+            if (interval) window.clearInterval(interval);
+        };
+    }, []);
+
     return (
         <section
+            ref={rootRef}
             id="frameworks"
             aria-labelledby="frameworks-title"
             className="flex flex-col border-t py-16 lg:py-20 gap-10 border-rule px-(--laravel-content-padding) lg:px-(--minimal-gutter) pb-0 lg:pb-0"
