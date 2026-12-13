@@ -6696,3 +6696,32 @@ html {
 :where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7cb337f_-c)'] {
     fill: #edeef0;
 }
+/* White glyphs on colored brand chips stay white in dark (the generic #fff remap above would turn them black) */
+:where([data-theme='dark'])
+    :is([data-illustration], [data-hero-panel])
+    [style*='background-color:']
+    svg
+    path[fill='#fff' i] {
+    fill: #fff !important;
+}
+/* Brand icons on black circles (GitHub, Next.js, Vercel): invert to their dark-mode variant (light circle, dark glyph) */
+:where([data-theme='dark']) :is([data-illustration], [data-hero-panel]) [style*='background-color: rgb(0, 0, 0)'],
+:where([data-theme='dark']) :is([data-illustration], [data-hero-panel]) [style*='background-color: #000'] {
+    background-color: #edeef0 !important;
+}
+:where([data-theme='dark'])
+    :is([data-illustration], [data-hero-panel])
+    [style*='background-color: rgb(0, 0, 0)']
+    svg
+    path[fill='#fff' i],
+:where([data-theme='dark'])
+    :is([data-illustration], [data-hero-panel])
+    [style*='background-color: #000']
+    svg
+    path[fill='#fff' i] {
+    fill: #111113 !important;
+    stroke: #111113 !important;
+}
+:where([data-theme='dark']) :is([data-illustration], [data-hero-panel]) .ring-white {
+    --tw-ring-color: #111113;
+}
