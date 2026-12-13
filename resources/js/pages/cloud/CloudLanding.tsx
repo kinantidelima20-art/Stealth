@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { useTheme } from 'next-themes';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import { AnnouncementBar } from './AnnouncementBar';
 import { CustomersSection } from './CustomersSection';
@@ -17,12 +17,10 @@ import { PricingSection } from './PricingSection';
 import { RunSection } from './RunSection';
 import { ScaleSection } from './ScaleSection';
 
-const BODY_CLASSES = [
-    'bg-surface',
-    'font-sans',
-    'text-neutral-900',
-    'antialiased',
-    'dark:text-neutral-100',
+// Rendered in the server-side markup so the first paint already has the
+// content gutters; setting these on <body> after hydration caused a visible
+// layout jump on mobile (content went edge-to-edge without side padding).
+const LAYOUT_CLASSES = [
     '[--cloud-content-padding:1.5rem]',
     'md:[--cloud-content-padding:3rem]',
     'lg:[--cloud-content-padding:4rem]',
@@ -48,15 +46,6 @@ export default function CloudLanding() {
             document.documentElement.setAttribute('color-theme', resolvedTheme);
         }
     }, [resolvedTheme]);
-
-    useEffect(() => {
-        document.body.classList.add(...BODY_CLASSES);
-        document.body.setAttribute('data-palette', 'slate');
-        return () => {
-            document.body.classList.remove(...BODY_CLASSES);
-            document.body.removeAttribute('data-palette');
-        };
-    }, []);
 
     return (
         <>
@@ -133,7 +122,7 @@ export default function CloudLanding() {
 
             <div
                 data-palette="slate"
-                className="flex min-h-svh flex-col bg-surface font-sans antialiased dark:[--color-laravel-red:var(--color-laravel-red-dark-9)] text-ink"
+                className={`${LAYOUT_CLASSES.join(' ')} flex min-h-svh flex-col bg-surface font-sans antialiased dark:[--color-laravel-red:var(--color-laravel-red-dark-9)] text-ink`}
             >
                 {showAnnouncement && <AnnouncementBar onDismiss={() => setShowAnnouncement(false)} />}
                 <Header />
