@@ -37,18 +37,53 @@ export function DeploySection() {
 
         // Region tabs (auto-advance while visible, like the original)
         const regionBtns = [...root.querySelectorAll<HTMLElement>('[data-region-tab]')];
+        const regionLabelSpans = regionBtns[0]?.parentElement?.parentElement
+            ? [
+                  ...regionBtns[0].parentElement.parentElement.querySelectorAll<HTMLElement>(
+                      ':scope > div.relative > span',
+                  ),
+              ].filter((s) => s.textContent?.replace('\u00a0', '').trim())
+            : [];
+        let setGlobeRegion: ((index: number) => void) | null = null;
         let regionHovered = false;
         let regionInView = true;
         const setRegion = (index: number) => {
-            regionBtns.forEach((b, i) => b.setAttribute('aria-selected', String(i === index)));
+            regionBtns.forEach((b, i) => {
+                b.setAttribute('aria-selected', String(i === index));
+                const tick = b.firstElementChild as HTMLElement | undefined;
+                if (tick) {
+                    tick.style.setProperty('--scale', String(0.4 + 0.6 / (Math.abs(index - i) + 1)));
+                    tick.classList.toggle('bg-cloud', i === index);
+                    tick.classList.toggle('bg-slate-light-6', i !== index);
+                    tick.classList.toggle('hover:bg-slate-light-7', i !== index);
+                }
+            });
+            regionLabelSpans.forEach((s, i) => {
+                const active = i === index;
+                s.classList.toggle('opacity-0', !active);
+                s.classList.toggle('translate-y-0.5', !active);
+                if (active) s.removeAttribute('inert');
+                else s.setAttribute('inert', '');
+            });
+            setGlobeRegion?.(index);
         };
-        regionBtns.forEach((btn, i) => on(btn, 'click', () => setRegion(i)));
-        const regionTimer = window.setInterval(() => {
+        let regionTimer = window.setInterval(() => {
             if (regionHovered || !regionInView || document.hidden) return;
             const current = regionBtns.findIndex((b) => b.getAttribute('aria-selected') === 'true');
             setRegion((current + 1) % REGION_COUNT);
-        }, 2500);
+        }, 3000);
         cleanups.push(() => window.clearInterval(regionTimer));
+        regionBtns.forEach((btn, i) =>
+            on(btn, 'click', () => {
+                setRegion(i);
+                window.clearInterval(regionTimer);
+                regionTimer = window.setInterval(() => {
+                    if (regionHovered || !regionInView || document.hidden) return;
+                    const current = regionBtns.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+                    setRegion((current + 1) % REGION_COUNT);
+                }, 3000);
+            }),
+        );
         on(root, 'mouseenter', () => {
             regionHovered = true;
         });
@@ -63,6 +98,200 @@ export function DeploySection() {
         );
         rio.observe(root);
         cleanups.push(() => rio.disconnect());
+
+        // --- Dot globe (original: fibonacci-sphere dots sampled from landmask, damped rotation to region) ---
+        const globeCanvas = root.querySelector<HTMLCanvasElement>('canvas');
+        if (globeCanvas) {
+            const GLOBE_REGIONS = [
+                { center: { lat: 39, lon: -98 }, maskColor: [255, 0, 0] },
+                { center: { lat: 62, lon: -96 }, maskColor: [0, 255, 0] },
+                { center: { lat: 54, lon: 25 }, maskColor: [0, 0, 255] },
+                { center: { lat: 20, lon: 124 }, maskColor: [255, 0, 255] },
+            ];
+            const LOOK_AT_OFFSET = { lat: -28, lon: 0 };
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const gctx = globeCanvas.getContext('2d');
+            let points: Array<{ x: number; y: number; z: number; r: number }> = [];
+            let phi = 0;
+            let theta = 0;
+            let targetPhi: number | null = null;
+            let targetTheta: number | null = null;
+            let activeRegion = -1;
+            let prevRegion = -1;
+            let blendStart = Number.NEGATIVE_INFINITY;
+            let raf = 0;
+            let running = false;
+            let globeVisible = false;
+            let lastT = 0;
+            let destroyed = false;
+            const wrapPi = (a: number) => ((((a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+            const drawGlobe = () => {
+                if (!gctx || !points.length || !globeCanvas.width || !globeCanvas.height) return;
+                const w = globeCanvas.width;
+                const h = globeCanvas.height;
+                gctx.clearRect(0, 0, w, h);
+                const blend = activeRegion < 0 ? 1 : Math.min(1, Math.max(0, (performance.now() - blendStart) / 400));
+                const mixColor = (t: number) =>
+                    `rgb(${Math.round(186 * (1 - t))},${Math.round(186 + (106 - 186) * t)},${Math.round(199 + (255 - 199) * t)})`;
+                const cosPhi = Math.cos(phi);
+                const sinPhi = Math.sin(phi);
+                const cosTheta = Math.cos(theta);
+                const sinTheta = Math.sin(theta);
+                const radius = h / 2;
+                const dotR = 1.25 * (window.devicePixelRatio || 1);
+                const renderPass = (color: string, include: (r: number) => boolean) => {
+                    gctx.fillStyle = color;
+                    gctx.beginPath();
+                    let any = false;
+                    for (const p of points) {
+                        if (!include(p.r)) continue;
+                        const x1 = cosPhi * p.x + sinPhi * p.z;
+                        const z1 = cosPhi * p.z - sinPhi * p.x;
+                        const y2 = cosTheta * p.y - sinTheta * z1;
+                        const z2 = cosTheta * z1 + sinTheta * p.y;
+                        if (z2 < 0) continue;
+                        const sx = w / 2 + x1 * radius;
+                        const sy = h / 2 - y2 * radius;
+                        gctx.moveTo(sx + dotR, sy);
+                        gctx.arc(sx, sy, dotR, 0, Math.PI * 2);
+                        any = true;
+                    }
+                    if (any) gctx.fill();
+                };
+                if (prevRegion >= 0 && prevRegion !== activeRegion)
+                    renderPass(mixColor(1 - blend), (r) => r === prevRegion);
+                if (activeRegion >= 0) renderPass(mixColor(blend), (r) => r === activeRegion);
+                renderPass(mixColor(0), (r) => r !== prevRegion && r !== activeRegion);
+            };
+            const globeLoop = (now: number) => {
+                if (destroyed || !globeVisible) {
+                    running = false;
+                    return;
+                }
+                const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000));
+                lastT = now;
+                let settled = true;
+                if (targetPhi !== null && targetTheta !== null) {
+                    const k = 1 - Math.exp(-4 * dt);
+                    const dPhi = wrapPi(targetPhi - phi);
+                    const dTheta = targetTheta - theta;
+                    phi += dPhi * k;
+                    theta += dTheta * k;
+                    if (Math.abs(dPhi) > 1e-3 || Math.abs(dTheta) > 1e-3) settled = false;
+                    else {
+                        phi += wrapPi(targetPhi - phi);
+                        theta = targetTheta;
+                    }
+                } else {
+                    phi += 0.12 * dt;
+                    settled = false;
+                }
+                drawGlobe();
+                if (!settled || performance.now() - blendStart < 400) raf = requestAnimationFrame(globeLoop);
+                else running = false;
+            };
+            const kickGlobe = () => {
+                if (running || destroyed || !globeVisible) return;
+                running = true;
+                lastT = performance.now();
+                raf = requestAnimationFrame(globeLoop);
+            };
+            const resizeGlobe = () => {
+                const rect = globeCanvas.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                const w = Math.max(1, Math.round(rect.width * dpr));
+                const h = Math.max(1, Math.round(rect.height * dpr));
+                if (globeCanvas.width !== w || globeCanvas.height !== h) {
+                    globeCanvas.width = w;
+                    globeCanvas.height = h;
+                }
+                drawGlobe();
+            };
+            const applyGlobeRegion = (index: number) => {
+                prevRegion = activeRegion;
+                activeRegion = index;
+                blendStart = performance.now();
+                const c = GLOBE_REGIONS[index].center;
+                targetPhi = (3 * Math.PI) / 2 - ((c.lon + LOOK_AT_OFFSET.lon) * Math.PI) / 180;
+                targetTheta = ((c.lat + LOOK_AT_OFFSET.lat) * Math.PI) / 180;
+                if (reducedMotion) {
+                    phi = targetPhi;
+                    theta = targetTheta;
+                }
+                kickGlobe();
+            };
+            setGlobeRegion = applyGlobeRegion;
+            void (async () => {
+                try {
+                    const img = new Image();
+                    img.src = '/images/cloud/globe/globe-mask.png';
+                    await img.decode();
+                    const maskCanvas = document.createElement('canvas');
+                    maskCanvas.width = img.width;
+                    maskCanvas.height = img.height;
+                    const mctx = maskCanvas.getContext('2d');
+                    if (!mctx || destroyed) return;
+                    mctx.drawImage(img, 0, 0);
+                    const data = mctx.getImageData(0, 0, maskCanvas.width, maskCanvas.height);
+                    const regionByColor = new Map(
+                        GLOBE_REGIONS.map(
+                            (r, i) => [(r.maskColor[0] << 16) | (r.maskColor[1] << 8) | r.maskColor[2], i] as const,
+                        ),
+                    );
+                    const SAMPLES = 9000;
+                    const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+                    const frac = (v: number) => ((v % 1) + 1) % 1;
+                    const pts: Array<{ x: number; y: number; z: number; r: number }> = [];
+                    for (let e = 0; e < SAMPLES; e++) {
+                        const y = 1 - 2 * ((e + 0.5) / SAMPLES);
+                        const lat = Math.asin(y);
+                        const lon = (e * GOLDEN) % (2 * Math.PI);
+                        const ix = Math.floor(frac((lon - Math.PI) / (2 * Math.PI)) * data.width);
+                        const iy = Math.floor(frac(-(lat / Math.PI + 0.5)) * data.height);
+                        const di = (iy * data.width + ix) * 4;
+                        if (data.data[di + 3] < 128) continue;
+                        const f = Math.cos(lat);
+                        const key = (data.data[di] << 16) | (data.data[di + 1] << 8) | data.data[di + 2];
+                        pts.push({
+                            x: f * Math.cos(lon),
+                            y,
+                            z: -f * Math.sin(lon),
+                            r: regionByColor.get(key) ?? -1,
+                        });
+                    }
+                    points = pts;
+                    if (destroyed) return;
+                    const current = regionBtns.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+                    applyGlobeRegion(current >= 0 ? current : 0);
+                    resizeGlobe();
+                    kickGlobe();
+                } catch {
+                    // Mask failed to load: leave the canvas blank, like the original fallback.
+                }
+            })();
+            const globeRo = new ResizeObserver(() => {
+                resizeGlobe();
+                kickGlobe();
+            });
+            globeRo.observe(globeCanvas.parentElement ?? globeCanvas);
+            const globeIo = new IntersectionObserver(
+                ([entry]) => {
+                    globeVisible = entry.isIntersecting;
+                    if (globeVisible) {
+                        resizeGlobe();
+                        kickGlobe();
+                    }
+                },
+                { threshold: 0 },
+            );
+            globeIo.observe(globeCanvas);
+            cleanups.push(() => {
+                destroyed = true;
+                cancelAnimationFrame(raf);
+                globeRo.disconnect();
+                globeIo.disconnect();
+            });
+        }
 
         // Pricing calculator
         const calc = root
@@ -161,6 +390,36 @@ export function DeploySection() {
             s.textContent.includes('ben_tyrer'),
         );
         const previewGroups = previewSvg ? [...previewSvg.querySelectorAll(':scope > g > g')] : [];
+        // Text pieces ship visibility:hidden with placeholder x positions; measure and lay them out like the original.
+        if (previewSvg) {
+            const hiddenGroups = [
+                ...previewSvg.querySelectorAll<SVGGElement>(
+                    'g[style*="visibility: hidden"], g[style*="visibility:hidden"]',
+                ),
+            ];
+            const layoutPieces = () => {
+                hiddenGroups.forEach((group) => {
+                    let cursor = 70;
+                    [...group.children].forEach((piece, i) => {
+                        const text = piece.querySelector('text') as SVGTextElement | null;
+                        if (!text) return;
+                        const rect = piece.querySelector('rect');
+                        const isCode = !!rect;
+                        const len = text.getComputedTextLength();
+                        const x = cursor + (i === 0 ? 0 : 4.5) + (isCode ? 6 : 0);
+                        text.setAttribute('x', String(x));
+                        if (rect) {
+                            rect.setAttribute('x', String(x - 6));
+                            rect.setAttribute('width', String(len + 12));
+                        }
+                        cursor = x + len + (isCode ? 6 : 0);
+                    });
+                    group.style.visibility = 'visible';
+                });
+            };
+            layoutPieces();
+            void document.fonts.ready.then(layoutPieces);
+        }
         if (previewSvg && previewGroups.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             const PREVIEW_DELAYS = [0, 0.6, 1.4, 2, 2.5, 3];
             previewGroups.forEach((g) => {
