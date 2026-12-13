@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { HERO_FRAME_SETS, HERO_FRAME_TIMES } from './HeroFrames';
 
@@ -279,28 +279,29 @@ export function Hero() {
         };
         cursorRaf = requestAnimationFrame(cursorTick);
 
-        const stage = root.querySelector<HTMLElement>('[data-illustration] > div');
-        let ro: ResizeObserver | undefined;
-        if (stage) {
-            const base = 1214;
-            const fit = () => {
-                const w = stage.clientWidth;
-                if (!w) return;
-                scaleRef.current = Math.min(1, w / base);
-                stage.style.setProperty('--demo-scale', String(scaleRef.current));
-                stage.style.setProperty('--demo-width', `${base}px`);
-                stage.style.aspectRatio = `${base} / 720`;
-            };
-            fit();
-            ro = new ResizeObserver(fit);
-            ro.observe(stage);
-        }
         return () => {
             io.disconnect();
             window.clearInterval(timer);
-            ro?.disconnect();
             cancelAnimationFrame(cursorRaf);
         };
+    }, []);
+
+    // Measure before first paint so the demo stage never renders at scale 1 then jumps.
+    useLayoutEffect(() => {
+        const stage = rootRef.current?.querySelector<HTMLElement>('[data-illustration] > div');
+        if (!stage) return;
+        const base = 1214;
+        const fit = () => {
+            const w = stage.clientWidth;
+            if (!w) return;
+            scaleRef.current = Math.min(1, w / base);
+            stage.style.setProperty('--demo-scale', String(scaleRef.current));
+            stage.style.setProperty('--demo-width', `${base}px`);
+        };
+        fit();
+        const ro = new ResizeObserver(fit);
+        ro.observe(stage);
+        return () => ro.disconnect();
     }, []);
 
     return (
