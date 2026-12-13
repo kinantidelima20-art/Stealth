@@ -194,12 +194,9 @@ export function Hero() {
                 panel.style.opacity = '1';
             };
             if (firstMountRef.current) {
+                // SSR paints the frame at the correct scale (CSS vars above); do not hide/re-fade it on mount.
                 firstMountRef.current = false;
-                panel.style.transition = 'none';
-                panel.style.opacity = '0';
-                const delay = 400;
-                const t = window.setTimeout(() => fadeIn(500), delay);
-                return () => window.clearTimeout(t);
+                return;
             }
             fadeIn(150);
         }
@@ -408,12 +405,18 @@ export function Hero() {
                     </div>
                     <div
                         data-illustration="true"
-                        className="relative isolate overflow-hidden [--padding-x:1.5rem] sm:[--padding-x:2rem] p-3 sm:p-6 lg:p-8"
+                        className="@container relative isolate overflow-hidden [--padding-x:1.5rem] sm:[--padding-x:2rem] p-3 sm:p-6 lg:p-8"
                     >
                         <div
                             inert
                             aria-hidden="true"
-                            style={{ aspectRatio: '1152 / 720' } as React.CSSProperties}
+                            style={
+                                {
+                                    aspectRatio: '1152 / 720',
+                                    '--demo-width': '1214px',
+                                    '--demo-scale': 'calc(100cqw / 1214)',
+                                } as React.CSSProperties
+                            }
                             className="pointer-events-none relative w-full overflow-hidden rounded-t-lg sm:rounded-t-2xl"
                         >
                             <div className="absolute inset-0 rounded-t-lg border-x border-t border-slate-light-6 bg-white/70 mask-b-from-80% sm:rounded-t-2xl"></div>
