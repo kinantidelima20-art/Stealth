@@ -6725,3 +6725,196 @@ html {
 :where([data-theme='dark']) :is([data-illustration], [data-hero-panel]) .ring-white {
     --tw-ring-color: #111113;
 }
+/* Entrance keyframes for motion-preset-* utilities (used by the hero blur-up preset) */
+@keyframes motion-opacity-in {
+    0% {
+        opacity: var(--motion-origin-opacity);
+    }
+}
+@keyframes motion-translate-in {
+    0% {
+        translate: var(--motion-origin-translate-x) var(--motion-origin-translate-y);
+    }
+    to {
+        translate: 0;
+    }
+}
+@keyframes motion-filter-in {
+    0% {
+        filter: blur(var(--motion-origin-blur)) grayscale(var(--motion-origin-grayscale));
+    }
+    to {
+        filter: blur(0px) grayscale(0);
+    }
+}
+@keyframes motion-scale-in {
+    0% {
+        scale: var(--motion-origin-scale-x) var(--motion-origin-scale-y);
+    }
+    to {
+        scale: 1;
+    }
+}
+@keyframes motion-rotate-in {
+    0% {
+        rotate: var(--motion-origin-rotate);
+    }
+    to {
+        rotate: 0;
+    }
+}
+@keyframes motion-text-color-in {
+    0% {
+        color: var(--motion-origin-text-color);
+    }
+}
+@keyframes motion-background-color-in {
+    0% {
+        background-color: var(--motion-origin-background-color);
+    }
+}
+
+/* @property defaults for motion-preset utilities (from original app CSS) */
+@property --motion-origin-scale-x {
+    syntax: '*';
+    inherits: false;
+    initial-value: 100%;
+}
+@property --motion-origin-scale-y {
+    syntax: '*';
+    inherits: false;
+    initial-value: 100%;
+}
+@property --motion-origin-translate-x {
+    syntax: '*';
+    inherits: false;
+    initial-value: 0%;
+}
+@property --motion-origin-translate-y {
+    syntax: '*';
+    inherits: false;
+    initial-value: 0%;
+}
+@property --motion-origin-rotate {
+    syntax: '*';
+    inherits: false;
+    initial-value: 0deg;
+}
+@property --motion-origin-blur {
+    syntax: '*';
+    inherits: false;
+    initial-value: 0px;
+}
+@property --motion-origin-grayscale {
+    syntax: '*';
+    inherits: false;
+    initial-value: 0%;
+}
+@property --motion-origin-opacity {
+    syntax: '*';
+    inherits: false;
+    initial-value: 100%;
+}
+@property --motion-origin-background-color {
+    syntax: '*';
+    inherits: false;
+}
+@property --motion-origin-text-color {
+    syntax: '*';
+    inherits: false;
+}
+@property --motion-duration {
+    syntax: '*';
+    inherits: false;
+    initial-value: 0.7s;
+}
+@property --motion-timing {
+    syntax: '*';
+    inherits: false;
+    initial-value: cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+@property --motion-perceptual-duration-multiplier {
+    syntax: '*';
+    inherits: false;
+    initial-value: 1;
+}
+@property --motion-delay {
+    syntax: '*';
+    inherits: false;
+    initial-value: 0s;
+}
+@property --motion-loop-count {
+    syntax: '*';
+    inherits: false;
+    initial-value: infinite;
+}
+@property --motion-scale-in-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-scale-loop-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-translate-in-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-translate-loop-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-rotate-in-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-rotate-loop-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-filter-in-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-filter-loop-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-opacity-in-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-opacity-loop-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-background-color-in-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-background-color-loop-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-text-color-in-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}
+@property --motion-text-color-loop-animation {
+    syntax: '*';
+    inherits: false;
+    initial-value: none;
+}

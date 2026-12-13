@@ -265,11 +265,13 @@ export function RunSection() {
                     line.setAttribute('data-terminal-line', '');
                     line.innerHTML = html;
                     line.style.opacity = '0';
-                    line.style.transition = 'opacity 0.3s ease';
-                    line.style.transitionDelay = `${0.9 + acc}s`;
                     termBody.appendChild(line);
-                    requestAnimationFrame(() => {
-                        line.style.opacity = '1';
+                    // WAAPI with delay+fill both: a CSS transition set in the same frame as insertion never starts (no before-change style).
+                    line.animate([{ opacity: 0 }, { opacity: 1 }], {
+                        duration: 300,
+                        delay: (0.9 + acc) * 1000,
+                        easing: 'ease',
+                        fill: 'both',
                     });
                 });
             });
