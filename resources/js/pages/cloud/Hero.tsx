@@ -325,7 +325,7 @@ export function Hero() {
                         <br className="max-sm:hidden" />
                         {'your framework.'}
                     </h1>
-                    <p className="-mt-2 max-w-[37.25rem] tracking-[-0.01em] text-pretty text-muted text-[17px]/[1.5] sm:-mt-4">
+                    <p className="-mt-2 max-w-[37.25rem] tracking-[-0.01em] text-pretty text-muted text-[17px]/[1.5] dark:text-shade-dark-11 sm:-mt-4">
                         {
                             'Laravel, Rails, Python, Rust, Node, and Go apps on one fully managed, secure platform, with the databases, workers, and scaling each one needs.'
                         }

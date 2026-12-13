@@ -2712,7 +2712,9 @@ html {
     --color-hairline: var(--color-shade-light-6);
 }
 :where(
+    .dark,
     [data-theme='dark'],
+    .dark :not([data-theme='light'] *),
     [data-theme='dark'] :not([data-theme='dark'] [data-theme='light'] *),
     [data-theme='dark'] [data-theme='light'] [data-theme='dark'] *
 ) {
@@ -2722,246 +2724,250 @@ html {
 }
 
 /* Dark remap for product illustrations, menus and pricing cards */
-:where([data-theme='dark']) :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing) .bg-white {
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .bg-white {
     background-color: #111113;
 }
-:where([data-theme='dark']) :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing) .bg-white\/50 {
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    .bg-white\/50 {
     background-color: rgb(17 17 19 / 0.55);
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .bg-\[\#F9F9FB\] {
     background-color: #18191b;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .bg-\[\#fcfcfd\] {
     background-color: #111113;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .bg-\[\#F0F0F3\] {
     background-color: #212225;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .bg-\[\#F2FCFD\] {
     background-color: #18191b;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .bg-\[\#d0d1d2\] {
     background-color: #2e3135;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .bg-\[\#f3f4f6\] {
     background-color: #212225;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .text-\[\#1C2024\] {
     color: #edeef0;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .text-\[\#011E32\] {
     color: #edeef0;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .text-\[\#60646C\],
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .text-\[\#60646c\] {
     color: #b0b4ba;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .text-\[\#80838D\] {
     color: #9aa0a8;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .text-\[\#8B8D98\],
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     .text-\[\#8b8d98\] {
     color: #9aa0a8;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [fill='#fcfcfd' i] {
     fill: #111113;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [fill='#f9f9fb' i] {
     fill: #18191b;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [fill='#e8e8ec' i] {
     fill: #212225;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [fill='#f0f0f3' i] {
     fill: #212225;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [fill='#60646c' i] {
     fill: #b0b4ba;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [fill='#1c2024' i] {
     fill: #edeef0;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [fill='#011e32' i] {
     fill: #edeef0;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [stroke='#cdced6' i] {
     stroke: #2e3135;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [stroke='#e0e1e6' i] {
     stroke: #212225;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [stroke='#d9d9e0' i] {
     stroke: #272a2d;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [stroke='#b9bbc6' i] {
     stroke: #2e3135;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [stop-color='#f9f9fb' i] {
     stop-color: #18191b;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [stop-color='#b9bbc6' i] {
     stop-color: #2e3135;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [stroke='#fcfcfd' i] {
     stroke: #2e3135;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
     [stroke='#f9f9fb' i] {
     stroke: #2e3135;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#fff' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#fff' i] {
     fill: #111113;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#e2f3fe' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#e2f3fe' i] {
     fill: #16232e;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#11181c' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#11181c' i] {
     fill: #edeef0;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#f7f8fa' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#f7f8fa' i] {
     fill: #18191b;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#f6f8fa' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#f6f8fa' i] {
     fill: #18191b;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#f0f1f2' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#f0f1f2' i] {
     fill: #212225;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#b3d7fc' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#b3d7fc' i] {
     fill: #2e3135;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#d1d9e0' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#d1d9e0' i] {
     fill: #2e3135;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#000'] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#000'] {
     fill: #edeef0;
 }
-:where([data-theme='dark']) [data-illustration] [stroke='#b3d7fc' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [stroke='#b3d7fc' i] {
     stroke: #2e3135;
 }
-:where([data-theme='dark']) [data-illustration] [stroke='#d1d9e0' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [stroke='#d1d9e0' i] {
     stroke: #2e3135;
 }
-:where([data-theme='dark']) [data-illustration] [stroke='#000'] {
+:where(.dark, [data-theme='dark']) [data-illustration] [stroke='#000'] {
     stroke: #3a3f45;
 }
-:where([data-theme='dark']) [data-illustration] .bg-slate-light-1 {
+:where(.dark, [data-theme='dark']) [data-illustration] .bg-slate-light-1 {
     background-color: #111113;
 }
-:where([data-theme='dark']) [data-illustration] .bg-slate-light-2 {
+:where(.dark, [data-theme='dark']) [data-illustration] .bg-slate-light-2 {
     background-color: #18191b;
 }
-:where([data-theme='dark']) [data-illustration] .bg-slate-light-3 {
+:where(.dark, [data-theme='dark']) [data-illustration] .bg-slate-light-3 {
     background-color: #212225;
 }
-:where([data-theme='dark']) [data-illustration] .bg-slate-light-5 {
+:where(.dark, [data-theme='dark']) [data-illustration] .bg-slate-light-5 {
     background-color: #2e3135;
 }
-:where([data-theme='dark']) [data-illustration] .bg-slate-light-6 {
+:where(.dark, [data-theme='dark']) [data-illustration] .bg-slate-light-6 {
     background-color: #35393f;
 }
-:where([data-theme='dark']) [data-illustration] .text-slate-light-9 {
+:where(.dark, [data-theme='dark']) [data-illustration] .text-slate-light-9 {
     color: #9aa0a8;
 }
-:where([data-theme='dark']) [data-illustration] .text-slate-light-11 {
+:where(.dark, [data-theme='dark']) [data-illustration] .text-slate-light-11 {
     color: #b0b4ba;
 }
-:where([data-theme='dark']) [data-illustration] .text-slate-light-12 {
+:where(.dark, [data-theme='dark']) [data-illustration] .text-slate-light-12 {
     color: #edeef0;
 }
-:where([data-theme='dark']) [data-illustration] .border-slate-light-3 {
+:where(.dark, [data-theme='dark']) [data-illustration] .border-slate-light-3 {
     border-color: #212225;
 }
-:where([data-theme='dark']) [data-illustration] .border-slate-light-6 {
+:where(.dark, [data-theme='dark']) [data-illustration] .border-slate-light-6 {
     border-color: #272a2d;
 }
-:where([data-theme='dark']) [data-illustration] .border-slate-light-7 {
+:where(.dark, [data-theme='dark']) [data-illustration] .border-slate-light-7 {
     border-color: #2e3135;
 }
-:where([data-theme='dark']) [data-illustration] .border-slate-light-alpha-4 {
+:where(.dark, [data-theme='dark']) [data-illustration] .border-slate-light-alpha-4 {
     border-color: rgb(255 255 255 / 0.08);
 }
-:where([data-theme='dark']) [data-illustration] .border-slate-light-alpha-5 {
+:where(.dark, [data-theme='dark']) [data-illustration] .border-slate-light-alpha-5 {
     border-color: rgb(255 255 255 / 0.1);
 }
-:where([data-theme='dark']) [data-illustration] .border-slate-light-alpha-6 {
+:where(.dark, [data-theme='dark']) [data-illustration] .border-slate-light-alpha-6 {
     border-color: rgb(255 255 255 / 0.12);
 }
-:where([data-theme='dark']) [data-illustration] .border-slate-light-alpha-7 {
+:where(.dark, [data-theme='dark']) [data-illustration] .border-slate-light-alpha-7 {
     border-color: rgb(255 255 255 / 0.15);
 }
-:where([data-theme='dark']) [data-illustration] .bg-white\/70 {
+:where(.dark, [data-theme='dark']) [data-illustration] .bg-white\/70 {
     background-color: rgb(17 17 19 / 0.7);
 }
-:where([data-theme='dark']) [data-illustration] [fill='#0a0a0a' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#0a0a0a' i] {
     fill: #edeef0;
 }
-:where([data-theme='dark']) [data-illustration] [fill='#003' i] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#003' i] {
     fill: #2e3135;
 }
-:where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7ab337f_-a)'],
-:where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7cb337f_-a)'],
-:where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7ab337f_-c)'],
-:where([data-theme='dark']) [data-illustration] [fill='url(#_R_f7cb337f_-c)'] {
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='url(#_R_f7ab337f_-a)'],
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='url(#_R_f7cb337f_-a)'],
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='url(#_R_f7ab337f_-c)'],
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='url(#_R_f7cb337f_-c)'] {
     fill: #edeef0;
 }
 /* White glyphs on colored brand chips stay white in dark (the generic #fff remap above would turn them black) */
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-hero-panel])
     [style*='background-color:']
     svg
@@ -2969,16 +2975,18 @@ html {
     fill: #fff !important;
 }
 /* Brand icons on black circles (GitHub, Next.js, Vercel): invert to their dark-mode variant (light circle, dark glyph) */
-:where([data-theme='dark']) :is([data-illustration], [data-hero-panel]) [style*='background-color: rgb(0, 0, 0)'],
-:where([data-theme='dark']) :is([data-illustration], [data-hero-panel]) [style*='background-color: #000'] {
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-hero-panel])
+    [style*='background-color: rgb(0, 0, 0)'],
+:where(.dark, [data-theme='dark']) :is([data-illustration], [data-hero-panel]) [style*='background-color: #000'] {
     background-color: #edeef0 !important;
 }
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-hero-panel])
     [style*='background-color: rgb(0, 0, 0)']
     svg
     path[fill='#fff' i],
-:where([data-theme='dark'])
+:where(.dark, [data-theme='dark'])
     :is([data-illustration], [data-hero-panel])
     [style*='background-color: #000']
     svg
@@ -2986,8 +2994,101 @@ html {
     fill: #111113 !important;
     stroke: #111113 !important;
 }
-:where([data-theme='dark']) :is([data-illustration], [data-hero-panel]) .ring-white {
+:where(.dark, [data-theme='dark']) :is([data-illustration], [data-hero-panel]) .ring-white {
     --tw-ring-color: #111113;
+}
+/* Remaining light-on-light tokens used inside product illustrations: keep copy,
+   placeholders and icon strokes legible once the surface turns dark. */
+:where(.dark, [data-theme='dark']) [data-illustration] .text-slate-light-8 {
+    color: var(--color-slate-dark-11);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .text-slate-light-alpha-3 {
+    color: var(--slate-dark-alpha-3);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .text-slate-light-alpha-8 {
+    color: var(--slate-dark-alpha-8);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .text-slate-light-alpha-9 {
+    color: var(--slate-dark-alpha-9);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] [stroke='#151718' i] {
+    stroke: #b0b4ba;
+}
+:where(.dark, [data-theme='dark']) [data-illustration] [fill='#151718' i] {
+    fill: #b0b4ba;
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .border-black\/5 {
+    border-color: rgb(255 255 255 / 0.05);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .border-black\/10 {
+    border-color: rgb(255 255 255 / 0.1);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .text-black\/10 {
+    color: rgb(255 255 255 / 0.1);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .hover\:bg-slate-light-1:hover {
+    background-color: var(--color-slate-dark-1);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .hover\:bg-slate-light-2:hover {
+    background-color: var(--color-slate-dark-2);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .hover\:bg-\[\#F9F9FB\]:hover {
+    background-color: var(--color-slate-dark-2);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .hover\:bg-\[\#F0F0F3\]:hover {
+    background-color: var(--color-slate-dark-3);
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .hover\:text-\[\#1C2024\]:hover {
+    color: #edeef0;
+}
+:where(.dark, [data-theme='dark']) [data-illustration] .hover\:bg-black\/5:hover {
+    background-color: rgb(255 255 255 / 0.05);
+}
+:where(.dark, [data-theme='dark'])
+    [data-illustration]
+    .group-demo-hover\:bg-black\/5:is(:where(.group)[data-demo-hover] *) {
+    background-color: rgb(255 255 255 / 0.05);
+}
+/* Dark-on-light chrome in product UI (dividers, field borders, stepper controls)
+   is drawn with translucent navy. Remap it so the same structure stays visible
+   on the dark surface instead of collapsing into the background. */
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [class*='border-[rgba(0,0,45,0.09)]'] {
+    border-color: rgb(255 255 255 / 0.08);
+}
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [class*='border-[rgba(0,6,46,0.2)]'] {
+    border-color: rgb(255 255 255 / 0.16);
+}
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [class*='border-[rgba(0,6,46,0.3)]'] {
+    border-color: rgb(255 255 255 / 0.3);
+}
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [class*='divide-[rgba(0,0,45,0.09)]']
+    > :not(:last-child) {
+    border-color: rgb(255 255 255 / 0.08);
+}
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [class*='text-[rgba(0,5,29,0.455)]'] {
+    color: rgb(255 255 255 / 0.55);
+}
+/* Switch knobs sit on a colored track, so they must stay light rather than
+   inherit the .bg-white surface remap. */
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [data-calc-switch]
+    .bg-white {
+    background-color: #f8f9fa;
+}
+/* Selected calculator tab reads as raised above its track, as in light mode. */
+:where(.dark, [data-theme='dark']) [data-illustration] [role='tablist'] [aria-selected='true'] {
+    background-color: var(--color-slate-dark-5);
 }
 /* Entrance keyframes for motion-preset-* utilities (used by the hero blur-up preset) */
 @keyframes motion-opacity-in {

@@ -13,7 +13,7 @@ export function GetStartedSection() {
                     >
                         <span className="">{'Ready to ship?'}</span>
                     </h2>
-                    <p className="max-w-[37.25rem] text-[17px]/[1.5] tracking-[-0.01em] text-pretty text-muted">
+                    <p className="max-w-[37.25rem] text-[17px]/[1.5] tracking-[-0.01em] text-pretty text-muted dark:text-shade-dark-11">
                         <strong className="font-medium text-ink">{'Free to start, impossible to outgrow.'}</strong>
                         {" Let's build the incredible together."}
                     </p>

@@ -38,7 +38,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/christoffer-hallas.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Christoffer Hallas'}</p>
@@ -72,7 +72,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/peter-fox.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Peter Fox'}</p>
@@ -105,7 +105,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/siim-kallari.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Siim Kallari'}</p>
@@ -140,7 +140,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/edwin-encomienda.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Edwin Encomienda'}</p>
@@ -174,7 +174,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/wogan-may.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Wogan May'}</p>
@@ -209,7 +209,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/mack-hankins.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Mack Hankins'}</p>
@@ -242,7 +242,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/michi-hoffmann.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Michi Hoffmann'}</p>
@@ -277,7 +277,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/andy-boulanger.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Andy Boulanger'}</p>
@@ -317,7 +317,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/christoffer-hallas.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Christoffer Hallas'}</p>
@@ -351,7 +351,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/peter-fox.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Peter Fox'}</p>
@@ -384,7 +384,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/siim-kallari.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Siim Kallari'}</p>
@@ -419,7 +419,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/edwin-encomienda.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Edwin Encomienda'}</p>
@@ -453,7 +453,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/wogan-may.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Wogan May'}</p>
@@ -488,7 +488,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/mack-hankins.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Mack Hankins'}</p>
@@ -521,7 +521,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/michi-hoffmann.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Michi Hoffmann'}</p>
@@ -556,7 +556,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/andy-boulanger.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Andy Boulanger'}</p>
@@ -599,7 +599,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/luis-dalmolin.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Luis Dalmolin'}</p>
@@ -632,7 +632,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/gmfer.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'gmfer'}</p>
@@ -666,7 +666,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/emma-de-silva.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Emma De Silva'}</p>
@@ -701,7 +701,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/ludovic-guenet.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Ludovic Guénet'}</p>
@@ -734,7 +734,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/wilbur-powery.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Wilbur Powery'}</p>
@@ -769,7 +769,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/camilo-martinez.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Camilo Martinez'}</p>
@@ -804,7 +804,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/adib-hanna.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Adib Hanna'}</p>
@@ -837,7 +837,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/charles-moore.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Charles Moore'}</p>
@@ -871,7 +871,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/ludovic-guenet.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Ludovic Guénet'}</p>
@@ -913,7 +913,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/luis-dalmolin.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Luis Dalmolin'}</p>
@@ -946,7 +946,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/gmfer.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'gmfer'}</p>
@@ -980,7 +980,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/emma-de-silva.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Emma De Silva'}</p>
@@ -1015,7 +1015,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/ludovic-guenet.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Ludovic Guénet'}</p>
@@ -1048,7 +1048,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/wilbur-powery.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Wilbur Powery'}</p>
@@ -1083,7 +1083,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/camilo-martinez.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Camilo Martinez'}</p>
@@ -1118,7 +1118,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/adib-hanna.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Adib Hanna'}</p>
@@ -1151,7 +1151,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/charles-moore.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Charles Moore'}</p>
@@ -1185,7 +1185,7 @@ export function CustomersSection() {
                                         src="/images/cloud/testimonials/ludovic-guenet.avif"
                                         alt=""
                                         loading="lazy"
-                                        className="size-9 shrink-0 bg-shade-light-3 object-cover"
+                                        className="size-9 shrink-0 bg-shade-light-3 object-cover dark:bg-shade-dark-3"
                                     />
                                     <div className="min-w-0">
                                         <p className="font-medium text-ink">{'Ludovic Guénet'}</p>
