@@ -10,3 +10,4 @@ storage/framework/air
 storage/framework/air-queue
 deploy
 *.log
+scripts

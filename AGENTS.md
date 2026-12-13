@@ -26,6 +26,25 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 
+## Deployment
+
+Production runs on this VPS (`nazxf`) with Docker Compose and is served at <https://nazxf.my.id>.
+
+**Every change must be deployed to that domain before you report it as finished.** A local build, a passing type check, or a commit is not "done" on its own — the live site has to serve it.
+
+After changing frontend code, CSS, backend code, assets, config, or migrations:
+
+1. Verify first (`npm run types:check`, `npx vp check`, and `go test ./...` when Go is available).
+2. Run `./scripts/deploy.sh`. It rebuilds the `app` and `ssr` images from the current working tree, recreates only those two containers, waits for `http://127.0.0.1:8000/up`, and prints the public status plus the served `/build/assets/app-*.css` hash.
+3. Confirm the printed CSS hash changed for UI work, then state the deployment result to the user.
+
+Notes:
+
+- `docker compose` requires `--env-file deploy/.env`; the script already passes it.
+- Traefik, Postgres, and Redis are not recreated by the script.
+- Roll back by reverting the change and running `./scripts/deploy.sh` again (images are tagged `:local`, so the rebuild is the rollback).
+- `.dockerignore` excludes `public/build`, `bootstrap/ssr`, and `node_modules`; the images are always built from source inside Docker.
+
 ## Conventions
 
 - Check the installed framework docs first. Never guess Laravel for Go APIs from Laravel PHP or other Go frameworks—use the `writing-laravel-go-apps` skill to locate and read the exact Markdown docs for the installed `go.laravel.com` version.
