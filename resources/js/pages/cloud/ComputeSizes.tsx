@@ -19,7 +19,9 @@ const GUIDE =
 export function ComputeSizesCycle() {
     const svgRef = useRef<SVGSVGElement>(null);
     const rawId = useId().replace(/:/g, '');
-    const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const [reduced] = useState(
+        () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    );
     const [index, setIndex] = useState(reduced ? HEIGHTS.length - 1 : 0);
     const [height, setHeight] = useState(HEIGHTS[reduced ? HEIGHTS.length - 1 : 0]);
     const stateRef = useRef({ inView: false, index: 0, from: HEIGHTS[0], to: HEIGHTS[0], startedAt: 0, raf: 0 });

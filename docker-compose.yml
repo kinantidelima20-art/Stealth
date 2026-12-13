@@ -44,7 +44,8 @@ services:
             SERVER_PORT: '8000'
             DATABASE_URL: postgres://${POSTGRES_USER:-stealth}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-stealth}
             REDIS_URL: redis://redis:6379
-            INERTIA_SSR: 'false'
+            INERTIA_SSR: 'true'
+            INERTIA_SSR_URL: http://ssr:13714
         volumes:
             - app-storage:/app/storage
         ports:
@@ -54,6 +55,8 @@ services:
                 condition: service_healthy
             redis:
                 condition: service_healthy
+            ssr:
+                condition: service_started
         labels:
             - 'traefik.enable=true'
             - 'traefik.docker.network=stealth-edge'
@@ -64,6 +67,15 @@ services:
             # router websecure + tls.certresolver=lecert di sini. Lihat docs/traefik.md.
         networks:
             - stealth-edge
+            - stealth-internal
+
+    ssr:
+        build:
+            context: .
+            target: ssr
+        image: stealth-ssr:local
+        restart: unless-stopped
+        networks:
             - stealth-internal
 
     traefik:

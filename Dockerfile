@@ -6,7 +6,18 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build:ssr
+
+# --- Inertia SSR server -----------------------------------------------------
+FROM node:22-bookworm-slim AS ssr
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY --from=frontend /src/node_modules ./node_modules
+COPY --from=frontend /src/bootstrap/ssr ./bootstrap/ssr
+RUN npm prune --omit=dev && chown -R node:node /app
+USER node
+EXPOSE 13714
+ENTRYPOINT ["node", "bootstrap/ssr/app.js"]
 
 # --- Go binary --------------------------------------------------------------
 FROM golang:1.27-bookworm AS build
