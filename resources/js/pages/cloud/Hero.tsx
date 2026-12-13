@@ -414,7 +414,7 @@ export function Hero() {
                                 {
                                     aspectRatio: '1152 / 720',
                                     '--demo-width': '1214px',
-                                    '--demo-scale': 'calc(100cqw / 1214)',
+                                    '--demo-scale': 'calc(100cqw / 1214px)',
                                 } as React.CSSProperties
                             }
                             className="pointer-events-none relative w-full overflow-hidden rounded-t-lg sm:rounded-t-2xl"
