@@ -2997,6 +2997,17 @@ html {
 :where(.dark, [data-theme='dark']) :is([data-illustration], [data-hero-panel]) .ring-white {
     --tw-ring-color: #111113;
 }
+/* Card outlines drawn as a #CDCED6 shadow ring: keep a soft edge on dark
+   surfaces instead of a bright white outline around the dark card. */
+:where(.dark, [data-theme='dark'])
+    :is([data-illustration], [data-menu-panel], [data-mobile-panel], #pricing)
+    [class*='0px_0px_0px_1px_#CDCED6'] {
+    --tw-shadow:
+        0px 1px 2px -1px rgb(0 0 0 / 0.4), 0px 1px 3px 0px rgb(0 0 0 / 0.4), 0px 0px 0px 1px rgb(255 255 255 / 0.14);
+    box-shadow:
+        var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
+        var(--tw-shadow);
+}
 /* Remaining light-on-light tokens used inside product illustrations: keep copy,
    placeholders and icon strokes legible once the surface turns dark. */
 :where(.dark, [data-theme='dark']) [data-illustration] .text-slate-light-8 {
