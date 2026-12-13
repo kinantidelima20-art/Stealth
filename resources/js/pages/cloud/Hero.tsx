@@ -197,7 +197,7 @@ export function Hero() {
                 firstMountRef.current = false;
                 panel.style.transition = 'none';
                 panel.style.opacity = '0';
-                const delay = 2400;
+                const delay = 400;
                 const t = window.setTimeout(() => fadeIn(500), delay);
                 return () => window.clearTimeout(t);
             }
