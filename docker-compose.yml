@@ -1,115 +1,119 @@
 services:
-    postgres:
-        image: postgres:17-alpine
-        restart: unless-stopped
-        environment:
-            POSTGRES_DB: ${POSTGRES_DB:-stealth}
-            POSTGRES_USER: ${POSTGRES_USER:-stealth}
-            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi di deploy/.env}
-        volumes:
-            - pgdata:/var/lib/postgresql/data
-        healthcheck:
-            test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-stealth} -d ${POSTGRES_DB:-stealth}']
-            interval: 5s
-            timeout: 3s
-            retries: 20
-        networks:
-            - stealth-internal
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stealth}
+      POSTGRES_USER: ${POSTGRES_USER:-stealth}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi di deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-stealth} -d ${POSTGRES_DB:-stealth}',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - stealth-internal
 
-    redis:
-        image: redis:7-alpine
-        restart: unless-stopped
-        command: ['redis-server', '--appendonly', 'yes']
-        volumes:
-            - redisdata:/data
-        healthcheck:
-            test: ['CMD', 'redis-cli', 'ping']
-            interval: 5s
-            timeout: 3s
-            retries: 20
-        networks:
-            - stealth-internal
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - stealth-internal
 
-    app:
-        build: .
-        image: stealth-app:local
-        restart: unless-stopped
-        env_file:
-            - deploy/.env
-        environment:
-            APP_ENV: production
-            APP_DEBUG: 'false'
-            APP_URL: ${APP_URL:-http://nazxf.my.id}
-            SERVER_HOST: 0.0.0.0
-            SERVER_PORT: '8000'
-            DATABASE_URL: postgres://${POSTGRES_USER:-stealth}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-stealth}
-            REDIS_URL: redis://redis:6379
-            INERTIA_SSR: 'true'
-            INERTIA_SSR_URL: http://ssr:13714
-        volumes:
-            - app-storage:/app/storage
-        ports:
-            - '127.0.0.1:8000:8000'
-        depends_on:
-            postgres:
-                condition: service_healthy
-            redis:
-                condition: service_healthy
-            ssr:
-                condition: service_started
-        labels:
-            - 'traefik.enable=true'
-            - 'traefik.docker.network=stealth-edge'
-            - 'traefik.http.routers.stealth.rule=Host(`nazxf.my.id`)'
-            - 'traefik.http.routers.stealth.entrypoints=web'
-            - 'traefik.http.services.stealth.loadbalancer.server.port=8000'
-            # HTTPS: aktifkan resolver ACME (DNS-01 via Cloudflare) lalu tambahkan
-            # router websecure + tls.certresolver=lecert di sini. Lihat docs/traefik.md.
-        networks:
-            - stealth-edge
-            - stealth-internal
+  app:
+    build: .
+    image: stealth-app:local
+    restart: unless-stopped
+    env_file:
+      - deploy/.env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      APP_URL: ${APP_URL:-http://nazxf.my.id}
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: '8000'
+      DATABASE_URL: postgres://${POSTGRES_USER:-stealth}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-stealth}
+      REDIS_URL: redis://redis:6379
+      INERTIA_SSR: 'true'
+      INERTIA_SSR_URL: http://ssr:13714
+    volumes:
+      - app-storage:/app/storage
+    ports:
+      - '127.0.0.1:8000:8000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ssr:
+        condition: service_started
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=stealth-edge'
+      - 'traefik.http.routers.stealth.rule=Host(`nazxf.my.id`)'
+      - 'traefik.http.routers.stealth.entrypoints=web'
+      - 'traefik.http.services.stealth.loadbalancer.server.port=8000'
+      # HTTPS: aktifkan resolver ACME (DNS-01 via Cloudflare) lalu tambahkan
+      # router websecure + tls.certresolver=lecert di sini. Lihat docs/traefik.md.
+    networks:
+      - stealth-edge
+      - stealth-internal
 
-    ssr:
-        build:
-            context: .
-            target: ssr
-        image: stealth-ssr:local
-        restart: unless-stopped
-        networks:
-            - stealth-internal
+  ssr:
+    build:
+      context: .
+      target: ssr
+    image: stealth-ssr:local
+    restart: unless-stopped
+    networks:
+      - stealth-internal
 
-    traefik:
-        image: traefik:v3
-        restart: unless-stopped
-        command:
-            - --providers.docker=true
-            - --providers.docker.exposedbydefault=false
-            - --entrypoints.web.address=:80
-            - --entrypoints.websecure.address=:443
-            - --log.level=INFO
-        ports:
-            - '80:80'
-            - '443:443'
-        volumes:
-            - /var/run/docker.sock:/var/run/docker.sock:ro
-        depends_on:
-            - app
-        networks:
-            - stealth-edge
+  traefik:
+    image: traefik:v3
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --log.level=INFO
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - app
+    networks:
+      - stealth-edge
 
 volumes:
-    pgdata:
-    redisdata:
-    app-storage:
+  pgdata:
+  redisdata:
+  app-storage:
 
 networks:
-    stealth-edge:
-        name: stealth-edge
-        driver: bridge
-        ipam:
-            config:
-                - subnet: 172.30.0.0/24
-    stealth-internal:
-        name: stealth-internal
-        driver: bridge
-        internal: true
+  stealth-edge:
+    name: stealth-edge
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  stealth-internal:
+    name: stealth-internal
+    driver: bridge
+    internal: true

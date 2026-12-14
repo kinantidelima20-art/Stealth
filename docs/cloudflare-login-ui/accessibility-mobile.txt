@@ -1,0 +1,48 @@
+- document:
+  - banner:
+    - button "English":
+      - img
+      - text: English
+      - img
+    - link "Sign up":
+      - /url: /sign-up
+  - heading "Sign in to Cloudflare" [level=1]
+  - button "Continue with Google": Google
+  - button "Continue with Apple": Apple
+  - button "Continue with GitHub":
+    - img
+    - text: GitHub
+  - button "Continue with SSO":
+    - img
+    - text: Continue with SSO
+  - text: or Email
+  - textbox "Email"
+  - text: Password
+  - textbox "Password"
+  - button "Show":
+    - img
+  - checkbox "Save email and login method on this device" [checked]:
+    - img
+  - text: Save email and login method on this device
+  - button "Sign in" [disabled]
+  - paragraph: Don't have an account?
+  - link "Sign up":
+    - /url: /sign-up
+  - paragraph:
+    - link "Trouble signing in?":
+      - /url: /account-recovery
+  - paragraph:
+    - text: By continuing, I agree to Cloudflare's
+    - link "terms":
+      - /url: https://www.cloudflare.com/subscriptionagreement/
+    - text: ","
+    - link "privacy policy":
+      - /url: https://www.cloudflare.com/privacypolicy/
+    - text: ", and"
+    - link "cookie policy":
+      - /url: https://www.cloudflare.com/cookie-policy/
+    - text: .
+  - button "A blue and white pill with a checkmark and an x, representing privacy choices Cookie Preferences":
+    - img "A blue and white pill with a checkmark and an x, representing privacy choices"
+    - text: Cookie Preferences
+  - region "Notifications"
