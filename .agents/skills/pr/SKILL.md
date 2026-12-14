@@ -11,6 +11,8 @@ metadata:
 
 Use this template for writing the PR body:
 
+Before committing, exclude REA capture artifacts (reverse-engineering captures: screenshots, DOM/accessibility dumps, network bodies, and generated SPEC files/folders, e.g. docs/cloudflare-login-ui/). Untrack them with `git rm -r --cached <folder>`, add the folder to `.gitignore`, and keep the files local only. Verify with `git diff --cached --name-only` that no capture artifacts are staged.
+
 ```markdown
 ## Summary
 
