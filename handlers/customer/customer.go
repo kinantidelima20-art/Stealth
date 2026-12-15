@@ -13,5 +13,5 @@ func Show(r *web.Request) *web.Response {
 		return web.Redirect(user.HomePath())
 	}
 
-	return inertia.Render("customer/Customer", inertia.Props{"avatarUrl": user.AvatarURL()})
+	return inertia.Render("customer/Customer", inertia.Props{})
 }

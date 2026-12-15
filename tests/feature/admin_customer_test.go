@@ -19,7 +19,9 @@ func TestAdminLoginRedirectsToAdminPage(t *testing.T) {
 	}).AssertRedirect("/admin").AssertAuthenticatedAs(&admin)
 
 	client.Get("/admin").AssertOK().AssertInertia("admin/Admin").
-		AssertProp("avatarUrl", fmt.Sprintf("https://ink-folk.vercel.app/api/v1/folk/svg?seed=%d", admin.ID))
+		AssertProp("auth.name", admin.Name).
+		AssertProp("auth.role", "admin").
+		AssertProp("auth.avatarUrl", fmt.Sprintf("https://ink-folk.vercel.app/api/v1/folk/svg?seed=%d", admin.ID))
 	client.Get("/login").AssertRedirect("/admin")
 }
 
@@ -28,7 +30,9 @@ func TestCustomerPageRendersForCustomer(t *testing.T) {
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).Get("/customer").AssertOK().AssertInertia("customer/Customer").
-		AssertProp("avatarUrl", fmt.Sprintf("https://ink-folk.vercel.app/api/v1/folk/svg?seed=%d", user.ID))
+		AssertProp("auth.name", user.Name).
+		AssertProp("auth.role", "customer").
+		AssertProp("auth.avatarUrl", fmt.Sprintf("https://ink-folk.vercel.app/api/v1/folk/svg?seed=%d", user.ID))
 }
 
 func TestCustomerIsRedirectedFromAdminPageToCustomerPage(t *testing.T) {

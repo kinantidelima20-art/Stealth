@@ -185,7 +185,7 @@ function SidebarContent({
           title: 'Platform',
           items: [
             { label: 'Overview', icon: LayoutDashboard, href: '/admin' },
-            { label: 'Users', icon: Users },
+            { label: 'Users', icon: Users, href: '/admin/users' },
             { label: 'Usage', icon: Activity },
           ],
         },
@@ -233,10 +233,12 @@ function SidebarContent({
     },
   ];
 
+  // "/admin" is a prefix of "/admin/users", so Overview only matches exactly.
   const isActive = (item: NavItem) =>
     Boolean(item.href) &&
     !item.external &&
-    (url === item.href || url.startsWith(`${item.href}/`));
+    (url === item.href ||
+      (item.href !== '/admin' && url.startsWith(`${item.href}/`)));
 
   return (
     <div className="flex h-full flex-col">
