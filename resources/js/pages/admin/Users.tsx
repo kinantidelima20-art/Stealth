@@ -79,20 +79,12 @@ export default function Users({ users }: UsersProps) {
                 {list.map((user) => (
                   <tr key={user.id} className="hover:bg-muted/40">
                     <td className="px-4 py-3">
-                      <span className="flex items-center gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-foreground ring-1 ring-border"
-                        >
-                          {user.name.charAt(0).toUpperCase()}
+                      <span className="block min-w-0">
+                        <span className="block truncate font-medium text-foreground">
+                          {user.name}
                         </span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium text-foreground">
-                            {user.name}
-                          </span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {user.email}
-                          </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {user.email}
                         </span>
                       </span>
                     </td>
