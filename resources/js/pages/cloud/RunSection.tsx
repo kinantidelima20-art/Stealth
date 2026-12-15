@@ -321,7 +321,7 @@ export function RunSection() {
         'span[class*="bg-[#005CEC]"]',
       );
       cursor?.classList.remove('opacity-0');
-      void termBody.offsetWidth;
+      termBody.getBoundingClientRect();
       if (reduced) {
         charSpans.forEach((s) => s.classList.add('w-auto'));
       } else {
