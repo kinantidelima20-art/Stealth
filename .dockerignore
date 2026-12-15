@@ -11,3 +11,4 @@ storage/framework/air-queue
 deploy
 *.log
 scripts
+video-hoax

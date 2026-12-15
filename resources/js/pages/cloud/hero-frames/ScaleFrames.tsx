@@ -116,11 +116,11 @@ function ScaleFrame0() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>
@@ -899,11 +899,11 @@ function ScaleFrame1() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>
@@ -2058,11 +2058,11 @@ function ScaleFrame2() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>
@@ -3218,11 +3218,11 @@ function ScaleFrame3() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>
@@ -4376,11 +4376,11 @@ function ScaleFrame4() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>
@@ -5538,11 +5538,11 @@ function ScaleFrame5() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>
