@@ -219,7 +219,7 @@ export function Hero() {
       const fadeIn = (duration: number) => {
         panel.style.transition = 'none';
         panel.style.opacity = '0';
-        void panel.offsetWidth;
+        panel.getBoundingClientRect();
         panel.style.transition = `opacity ${duration}ms ease-out`;
         panel.style.opacity = '1';
       };
@@ -244,7 +244,7 @@ export function Hero() {
     if (prog) {
       prog.style.transition = 'none';
       prog.style.transform = 'scaleX(0)';
-      void prog.offsetWidth;
+      prog.getBoundingClientRect();
       prog.style.transition = `transform ${TAB_DURATIONS[tab]}ms linear`;
       prog.style.transform = 'scaleX(1)';
     }

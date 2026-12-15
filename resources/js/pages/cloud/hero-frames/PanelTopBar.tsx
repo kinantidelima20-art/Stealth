@@ -110,11 +110,11 @@ export function PanelTopBar({ envHidden = false }: { envHidden?: boolean }) {
               <span>{'⌘K'}</span>
             </div>
             <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-              {'T'}
+              {'N'}
               <img
                 alt=""
-                className="absolute inset-0 object-cover object-center opacity-0"
-                src="/images/cloud/home/cloud-user-avatar.webp"
+                className="absolute inset-0 object-cover object-center"
+                src="/images/cloud/home/nafixhutao-avatar.webp"
               />
             </div>
           </div>

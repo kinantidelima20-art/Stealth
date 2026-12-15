@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- Frontend assets -------------------------------------------------------
-FROM node:22-bookworm-slim AS frontend
+FROM node:26-bookworm-slim AS frontend
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -9,7 +9,7 @@ COPY . .
 RUN npm run build:ssr
 
 # --- Inertia SSR server -----------------------------------------------------
-FROM node:22-bookworm-slim AS ssr
+FROM node:26-bookworm-slim AS ssr
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY --from=frontend /src/node_modules ./node_modules

@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { PanelNav } from './PanelNav';
+import { GitHubLogo, GoLogo, NextJsLogo } from '../../../components/BrandLogos';
 
 function RunFrame0() {
   return (
@@ -116,11 +117,11 @@ function RunFrame0() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>
@@ -343,17 +344,10 @@ function RunFrame0() {
                                       } as React.CSSProperties
                                     }
                                   >
-                                    <svg
-                                      viewBox="0 0 24 24"
-                                      xmlns="http://www.w3.org/2000/svg"
+                                    <NextJsLogo
                                       aria-hidden="true"
                                       className="h-3/5 w-3/5"
-                                    >
-                                      <path
-                                        d="M18.665 21.978A11.94 11.94 0 0 1 12 24C5.377 24 0 18.623 0 12S5.377 0 12 0s12 5.377 12 12c0 3.583-1.574 6.801-4.067 9.001L9.219 7.2H7.2v9.596h1.615V9.251zm-3.332-8.533 1.6 2.061V7.2h-1.6z"
-                                        fill="#fff"
-                                      ></path>
-                                    </svg>
+                                    />
                                   </span>
                                 </div>
                                 <div className="flex flex-col gap-1">
@@ -362,20 +356,10 @@ function RunFrame0() {
                                   </span>
                                   <span className="text-[13px] text-default">
                                     {'Importing '}
-                                    <svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
+                                    <GitHubLogo
                                       aria-hidden="true"
                                       className="ml-0.5 inline-block size-3 text-default"
-                                    >
-                                      <path
-                                        fillRule="evenodd"
-                                        clipRule="evenodd"
-                                        d="M0 12.305C0 17.74 3.438 22.352 8.207 23.979C8.807 24.092 9.027 23.712 9.027 23.386C9.027 23.094 9.016 22.32 9.01 21.293C5.671 22.037 4.967 19.643 4.967 19.643C4.422 18.223 3.635 17.845 3.635 17.845C2.545 17.081 3.718 17.096 3.718 17.096C4.921 17.183 5.555 18.364 5.555 18.364C6.626 20.244 8.364 19.702 9.048 19.386C9.157 18.591 9.468 18.049 9.81 17.741C7.145 17.431 4.344 16.376 4.344 11.661C4.344 10.318 4.811 9.219 5.579 8.359C5.456 8.048 5.044 6.797 5.696 5.103C5.696 5.103 6.704 4.773 8.996 6.364C9.954 6.091 10.98 5.955 12.001 5.95C13.02 5.955 14.047 6.091 15.005 6.364C17.295 4.772 18.302 5.103 18.302 5.103C18.956 6.797 18.544 8.048 18.421 8.359C19.191 9.219 19.655 10.318 19.655 11.661C19.655 16.387 16.849 17.428 14.175 17.732C14.606 18.112 14.99 18.862 14.99 20.011C14.99 21.656 14.975 22.982 14.975 23.386C14.975 23.715 15.191 24.098 15.8 23.977C20.565 22.347 24 17.738 24 12.305C24 5.508 18.627 0 12 0C5.373 0 0 5.508 0 12.305Z"
-                                        fill="currentColor"
-                                      ></path>
-                                    </svg>{' '}
+                                    />{' '}
                                     <span className="underline underline-offset-4">
                                       {'cosign/latterly'}
                                     </span>
@@ -719,21 +703,7 @@ function RunFrame0() {
                             } as React.CSSProperties
                           }
                         >
-                          <svg
-                            viewBox="0 0 100 100"
-                            xmlns="http://www.w3.org/2000/svg"
-                            aria-hidden="true"
-                            className="h-4/5 w-4/5"
-                          >
-                            <path
-                              d="M7.547 42.313c-.195 0-.244-.098-.146-.244l1.022-1.314c.097-.146.34-.244.536-.244H26.34c.195 0 .244.146.146.293l-.827 1.265c-.098.146-.341.293-.487.293zm-7.352 4.48c-.195 0-.244-.098-.146-.244l1.022-1.315c.098-.146.341-.243.536-.243h22.202c.194 0 .292.146.243.292l-.39 1.168c-.048.195-.243.293-.438.293zm11.782 4.479c-.194 0-.243-.146-.146-.292l.682-1.218c.097-.146.292-.292.487-.292h9.738c.194 0 .292.146.292.34l-.098 1.17c0 .194-.194.34-.34.34zm50.539-9.835c-3.067.779-5.161 1.363-8.18 2.142-.73.195-.779.243-1.412-.487-.73-.828-1.266-1.363-2.288-1.85-3.067-1.51-6.037-1.071-8.813.73-3.31 2.142-5.014 5.307-4.966 9.25.049 3.896 2.727 7.11 6.573 7.645 3.31.438 6.086-.73 8.277-3.213.438-.536.828-1.12 1.315-1.802h-9.397c-1.023 0-1.266-.633-.925-1.46.633-1.51 1.801-4.042 2.483-5.308.146-.292.487-.779 1.217-.779h17.723c-.098 1.315-.098 2.63-.293 3.944-.535 3.506-1.85 6.72-3.992 9.543-3.505 4.626-8.082 7.498-13.876 8.277-4.772.633-9.202-.292-13.097-3.213-3.603-2.727-5.648-6.33-6.184-10.81-.633-5.306.925-10.078 4.139-14.265 3.457-4.528 8.033-7.4 13.633-8.423 4.576-.828 8.958-.292 12.902 2.386 2.58 1.704 4.43 4.04 5.648 6.865.292.438.097.681-.487.828"
-                              fill="#fff"
-                            ></path>
-                            <path
-                              d="M78.632 68.361c-4.43-.097-8.472-1.363-11.88-4.284-2.873-2.483-4.674-5.648-5.258-9.397-.877-5.502.632-10.37 3.943-14.704 3.555-4.674 7.84-7.109 13.633-8.131 4.966-.876 9.64-.39 13.876 2.483 3.847 2.63 6.232 6.183 6.865 10.858.828 6.572-1.07 11.928-5.599 16.505-3.213 3.262-7.157 5.307-11.685 6.232-1.315.243-2.63.292-3.895.438m11.588-19.67c-.05-.633-.05-1.12-.146-1.607-.877-4.82-5.308-7.546-9.933-6.475-4.528 1.022-7.45 3.895-8.52 8.472-.877 3.797.973 7.644 4.479 9.202 2.678 1.168 5.356 1.022 7.936-.292 3.847-1.997 5.94-5.113 6.184-9.3"
-                              fill="#fff"
-                            ></path>
-                          </svg>
+                          <GoLogo aria-hidden="true" className="h-4/5 w-4/5" />
                         </span>
                       </div>
                       <div
@@ -755,17 +725,10 @@ function RunFrame0() {
                             } as React.CSSProperties
                           }
                         >
-                          <svg
-                            viewBox="0 0 24 24"
-                            xmlns="http://www.w3.org/2000/svg"
+                          <NextJsLogo
                             aria-hidden="true"
                             className="h-3/5 w-3/5"
-                          >
-                            <path
-                              d="M18.665 21.978A11.94 11.94 0 0 1 12 24C5.377 24 0 18.623 0 12S5.377 0 12 0s12 5.377 12 12c0 3.583-1.574 6.801-4.067 9.001L9.219 7.2H7.2v9.596h1.615V9.251zm-3.332-8.533 1.6 2.061V7.2h-1.6z"
-                              fill="#fff"
-                            ></path>
-                          </svg>
+                          />
                         </span>
                       </div>
                     </div>
@@ -875,20 +838,10 @@ function RunFrame0() {
                   </div>
                   <div className="flex flex-wrap items-start gap-6 text-[13px]/5 text-default">
                     <div className="flex items-center gap-2.5">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
+                      <GitHubLogo
                         aria-hidden="true"
                         className="size-4 shrink-0 text-slate-light-alpha-9"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          clipRule="evenodd"
-                          d="M0 12.305C0 17.74 3.438 22.352 8.207 23.979C8.807 24.092 9.027 23.712 9.027 23.386C9.027 23.094 9.016 22.32 9.01 21.293C5.671 22.037 4.967 19.643 4.967 19.643C4.422 18.223 3.635 17.845 3.635 17.845C2.545 17.081 3.718 17.096 3.718 17.096C4.921 17.183 5.555 18.364 5.555 18.364C6.626 20.244 8.364 19.702 9.048 19.386C9.157 18.591 9.468 18.049 9.81 17.741C7.145 17.431 4.344 16.376 4.344 11.661C4.344 10.318 4.811 9.219 5.579 8.359C5.456 8.048 5.044 6.797 5.696 5.103C5.696 5.103 6.704 4.773 8.996 6.364C9.954 6.091 10.98 5.955 12.001 5.95C13.02 5.955 14.047 6.091 15.005 6.364C17.295 4.772 18.302 5.103 18.302 5.103C18.956 6.797 18.544 8.048 18.421 8.359C19.191 9.219 19.655 10.318 19.655 11.661C19.655 16.387 16.849 17.428 14.175 17.732C14.606 18.112 14.99 18.862 14.99 20.011C14.99 21.656 14.975 22.982 14.975 23.386C14.975 23.715 15.191 24.098 15.8 23.977C20.565 22.347 24 17.738 24 12.305C24 5.508 18.627 0 12 0C5.373 0 0 5.508 0 12.305Z"
-                          fill="currentColor"
-                        ></path>
-                      </svg>
+                      />
                       {'cosign/latterly'}
                     </div>
                     <div className="flex items-center gap-2">
@@ -1604,20 +1557,10 @@ function RunFrame0() {
                   </div>
                   <div className="flex flex-wrap items-start gap-6 text-[13px]/5 text-default">
                     <div className="flex items-center gap-2.5">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
+                      <GitHubLogo
                         aria-hidden="true"
                         className="size-4 shrink-0 text-slate-light-alpha-9"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          clipRule="evenodd"
-                          d="M0 12.305C0 17.74 3.438 22.352 8.207 23.979C8.807 24.092 9.027 23.712 9.027 23.386C9.027 23.094 9.016 22.32 9.01 21.293C5.671 22.037 4.967 19.643 4.967 19.643C4.422 18.223 3.635 17.845 3.635 17.845C2.545 17.081 3.718 17.096 3.718 17.096C4.921 17.183 5.555 18.364 5.555 18.364C6.626 20.244 8.364 19.702 9.048 19.386C9.157 18.591 9.468 18.049 9.81 17.741C7.145 17.431 4.344 16.376 4.344 11.661C4.344 10.318 4.811 9.219 5.579 8.359C5.456 8.048 5.044 6.797 5.696 5.103C5.696 5.103 6.704 4.773 8.996 6.364C9.954 6.091 10.98 5.955 12.001 5.95C13.02 5.955 14.047 6.091 15.005 6.364C17.295 4.772 18.302 5.103 18.302 5.103C18.956 6.797 18.544 8.048 18.421 8.359C19.191 9.219 19.655 10.318 19.655 11.661C19.655 16.387 16.849 17.428 14.175 17.732C14.606 18.112 14.99 18.862 14.99 20.011C14.99 21.656 14.975 22.982 14.975 23.386C14.975 23.715 15.191 24.098 15.8 23.977C20.565 22.347 24 17.738 24 12.305C24 5.508 18.627 0 12 0C5.373 0 0 5.508 0 12.305Z"
-                          fill="currentColor"
-                        ></path>
-                      </svg>
+                      />
                       {'cosign/latterly'}
                     </div>
                     <div className="flex items-center gap-2">
@@ -2400,11 +2343,11 @@ function RunFrame1() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>
@@ -3187,11 +3130,11 @@ function RunFrame2() {
                     <span>{'⌘K'}</span>
                   </div>
                   <div className="relative flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F2FCFD] text-[15px]/[19px] font-medium text-info after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_1.5px_0.5px_#0000001E_inset]">
-                    {'T'}
+                    {'N'}
                     <img
                       alt=""
                       className="absolute inset-0 object-cover object-center"
-                      src="/images/cloud/home/cloud-user-avatar.webp"
+                      src="/images/cloud/home/nafixhutao-avatar.webp"
                     />
                   </div>
                 </div>

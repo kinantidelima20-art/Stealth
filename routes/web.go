@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/admin"
+	adminusers "app/handlers/admin/users"
 	"app/handlers/customer"
 	"app/handlers/passwords"
 	"app/handlers/sessions"
@@ -33,6 +34,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
 		route.Get("/admin", admin.Show).Name("admin")
+		route.Get("/admin/users", adminusers.Show).Name("admin.users")
 		route.Get("/customer", customer.Show).Name("dashboard")
 	})
 
