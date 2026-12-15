@@ -20,13 +20,6 @@
       "skillPath": "skills/engineering/pr/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
-    },
-    "remotion-render": {
-      "commit": "95b307d6c8b2de01548b5c8f8a1e396c18c83bbd",
-      "computedHash": "5b2b927c920d6f9574d16ffce53a1d0df85b8882ac8486974ceb4e055cae5620",
-      "skillPath": "skills/remotion-render/SKILL.md",
-      "source": "remotion-dev/skills",
-      "sourceType": "github"
     }
   },
   "version": 2
