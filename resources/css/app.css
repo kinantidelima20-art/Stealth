@@ -98,6 +98,47 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --color-shade-dark-1: var(--color-shade-dark-1);
+  --color-shade-dark-2: var(--color-shade-dark-2);
+  --color-shade-dark-3: var(--color-shade-dark-3);
+  --color-shade-dark-4: var(--color-shade-dark-4);
+  --color-shade-dark-6: var(--color-shade-dark-6);
+  --color-shade-dark-9: var(--color-shade-dark-9);
+  --color-shade-dark-10: var(--color-shade-dark-10);
+  --color-shade-dark-11: var(--color-shade-dark-11);
+  --color-shade-dark-12: var(--color-shade-dark-12);
+  --color-shade-light-1: var(--color-shade-light-1);
+  --color-shade-light-2: var(--color-shade-light-2);
+  --color-shade-light-3: var(--color-shade-light-3);
+  --color-shade-light-6: var(--color-shade-light-6);
+  --color-shade-light-9: var(--color-shade-light-9);
+  --color-shade-light-10: var(--color-shade-light-10);
+  --color-shade-light-11: var(--color-shade-light-11);
+  --color-shade-light-12: var(--color-shade-light-12);
+  --color-slate-dark-2: var(--color-slate-dark-2);
+  --color-slate-dark-3: var(--color-slate-dark-3);
+  --color-slate-dark-10: var(--color-slate-dark-10);
+  --color-slate-dark-alpha-2: var(--color-slate-dark-alpha-2);
+  --color-slate-dark-alpha-3: var(--color-slate-dark-alpha-3);
+  --color-slate-dark-alpha-6: var(--color-slate-dark-alpha-6);
+  --color-slate-light-1: var(--color-slate-light-1);
+  --color-slate-light-2: var(--color-slate-light-2);
+  --color-slate-light-3: var(--color-slate-light-3);
+  --color-slate-light-4: var(--color-slate-light-4);
+  --color-slate-light-5: var(--color-slate-light-5);
+  --color-slate-light-6: var(--color-slate-light-6);
+  --color-slate-light-7: var(--color-slate-light-7);
+  --color-slate-light-8: var(--color-slate-light-8);
+  --color-slate-light-9: var(--color-slate-light-9);
+  --color-slate-light-12: var(--color-slate-light-12);
+  --color-slate-light-alpha-2: var(--color-slate-light-alpha-2);
+  --color-slate-light-alpha-3: var(--color-slate-light-alpha-3);
+  --color-slate-light-alpha-4: var(--color-slate-light-alpha-4);
+  --color-slate-light-alpha-5: var(--color-slate-light-alpha-5);
+  --color-slate-light-alpha-6: var(--color-slate-light-alpha-6);
+  --color-slate-light-alpha-7: var(--color-slate-light-alpha-7);
+  --color-slate-light-alpha-8: var(--color-slate-light-alpha-8);
+  --color-slate-light-alpha-9: var(--color-slate-light-alpha-9);
 }
 
 @utility text-ink {

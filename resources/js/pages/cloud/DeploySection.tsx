@@ -352,7 +352,7 @@ export function DeploySection() {
 
     // --- PR preview reveal (original: once in view, staggered blur-up) ---
     const previewSvg = [...root.querySelectorAll<SVGSVGElement>('svg')].find(
-      (s) => s.textContent.includes('ben_tyrer'),
+      (s) => s.textContent.includes('Nafixhutao'),
     );
     const previewGroups = previewSvg
       ? [...previewSvg.querySelectorAll(':scope > g > g')]
@@ -801,7 +801,7 @@ export function DeploySection() {
                       style={{ whiteSpace: 'pre' } as React.CSSProperties}
                     >
                       <tspan x="70" y="24.091">
-                        {'ben_tyrer'}
+                        {'Nafixhutao'}
                       </tspan>
                     </text>
                     <text
@@ -812,7 +812,7 @@ export function DeploySection() {
                       letter-spacing="-.005em"
                       style={{ whiteSpace: 'pre' } as React.CSSProperties}
                     >
-                      <tspan x="139" y="24.591">
+                      <tspan x="165" y="24.591">
                         {'commented'}
                       </tspan>
                     </text>
@@ -1255,7 +1255,7 @@ export function DeploySection() {
                     patternContentUnits="objectBoundingBox"
                   >
                     <image
-                      href="/images/cloud/home/cloud-user-avatar.webp"
+                      href="/images/cloud/home/nafixhutao-avatar.webp"
                       width="1"
                       height="1"
                       preserveAspectRatio="xMidYMid slice"
