@@ -24,6 +24,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Format Go: `gofmt -w .`
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
+- Format frontend files: `npx prettier --write <files>` (check: `npx prettier --check .`)
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 
 ## Deployment
@@ -50,7 +51,9 @@ Notes:
 - Check the installed framework docs first. Never guess Laravel for Go APIs from Laravel PHP or other Go frameworks—use the `writing-laravel-go-apps` skill to locate and read the exact Markdown docs for the installed `go.laravel.com` version.
 - Check sibling files before adding new code and match the application's existing patterns. Be disciplined about creating new folders—organize cleanly by domain, keep a model's authorization policy alongside the model (or in `policies/` if the project uses one), and group small sets of events or listeners together rather than splitting every type into its own file.
 - Keep handlers lean and resource-oriented, using standard CRUD actions (`Index`, `Show`, `Create`, `Store`, `Edit`, `Update`, `Destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler package rather than adding custom verb functions to an existing resource.
-- Write expressive, direct, idiomatic Go. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
+- Write expressive, direct, idiomatic Go. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious _why_, never to narrate what the code does.
+- Format JavaScript/TypeScript/CSS/JSON/HTML/Markdown/YAML with Prettier: after creating or editing any such file, run `npx prettier --write <file>`. Keep `npx prettier --check .` clean. Config lives in `.prettierrc` (semicolons, single quotes, tabWidth 2); generated output is listed in `.prettierignore`. Prettier does not format Go — use `gofmt -w <file>` for Go instead. Formatting only: never change logic to satisfy the formatter.
+- `vp check` also reports formatting, but its style conflicts with Prettier's. Treat Prettier as the formatting source of truth; do not run `vp check --fix` for formatting (use it for lint/type errors). If `vp check` fails only on formatting, note it and move on.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`client.Get`, `client.Post`, etc.) with subsystem fakes (`queuetest.New`, `mailtest.New`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
 
 ## Skills

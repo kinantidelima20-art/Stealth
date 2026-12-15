@@ -27,10 +27,10 @@ Alasan:
 
 ### Alternatif yang tidak dipilih
 
-| Alternatif | Alasan tidak dipilih untuk Stealth |
-|---|---|
-| Caddy | Sangat mudah dipakai untuk satu situs dan unggul di on-demand TLS, tetapi tidak auto-discovery container. Routing harus di-generate sendiri lewat Admin API. Tetap jadi alternatif yang masuk akal bila Stealth kelak membuat semua config routing sendiri. |
-| Nginx | Paling matang untuk hosting konvensional (file statis/PHP per folder), tetapi routing per container dan penerbitan sertifikat per domain custom harus dikelola manual (generate config + reload + Certbot). Berlawanan dengan kebutuhan platform dinamis ini. |
+| Alternatif | Alasan tidak dipilih untuk Stealth                                                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caddy      | Sangat mudah dipakai untuk satu situs dan unggul di on-demand TLS, tetapi tidak auto-discovery container. Routing harus di-generate sendiri lewat Admin API. Tetap jadi alternatif yang masuk akal bila Stealth kelak membuat semua config routing sendiri.   |
+| Nginx      | Paling matang untuk hosting konvensional (file statis/PHP per folder), tetapi routing per container dan penerbitan sertifikat per domain custom harus dikelola manual (generate config + reload + Certbot). Berlawanan dengan kebutuhan platform dinamis ini. |
 
 ## Arsitektur
 
@@ -45,13 +45,13 @@ Internet ──DNS──▶ Traefik (:80 / :443, HTTPS otomatis)
 
 Komponen:
 
-| Komponen | Peran |
-|---|---|
-| Traefik | Satu-satunya yang membuka port 80/443 ke publik. Membaca label Docker, mengarahkan request per `Host()`, menerbitkan & memperbarui sertifikat. |
-| Panel Stealth | Control plane: build image aplikasi user, menjalankan container dengan label hasil generate sistem, mengelola subdomain & domain custom. |
-| Container aplikasi user | Satu container per aplikasi (Next.js, dll). Tidak membuka port apa pun ke publik. |
-| Docker network `stealth-edge` | Jaringan internal bersama antara Traefik dan container aplikasi. Container tidak punya port publik. |
-| Let's Encrypt | Penerbit sertifikat: wildcard `*.stealth.com` via DNS-01, domain custom per-host. |
+| Komponen                      | Peran                                                                                                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Traefik                       | Satu-satunya yang membuka port 80/443 ke publik. Membaca label Docker, mengarahkan request per `Host()`, menerbitkan & memperbarui sertifikat. |
+| Panel Stealth                 | Control plane: build image aplikasi user, menjalankan container dengan label hasil generate sistem, mengelola subdomain & domain custom.       |
+| Container aplikasi user       | Satu container per aplikasi (Next.js, dll). Tidak membuka port apa pun ke publik.                                                              |
+| Docker network `stealth-edge` | Jaringan internal bersama antara Traefik dan container aplikasi. Container tidak punya port publik.                                            |
+| Let's Encrypt                 | Penerbit sertifikat: wildcard `*.stealth.com` via DNS-01, domain custom per-host.                                                              |
 
 ## Prasyarat
 
@@ -86,8 +86,8 @@ services:
       # Dashboard tidak diaktifkan ke publik. Aktifkan hanya bila ditempatkan
       # di jaringan internal dengan autentikasi.
     ports:
-      - "80:80"
-      - "443:443"
+      - '80:80'
+      - '443:443'
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - traefik-certs:/letsencrypt
@@ -120,20 +120,20 @@ Contoh untuk aplikasi dengan slug `app123`, port Next.js `3000`:
 ```yaml
 labels:
   # Subdomain Stealth
-  - "traefik.enable=true"
-  - "traefik.http.routers.app123-stealth.rule=Host(`app123.stealth.com`)"
-  - "traefik.http.routers.app123-stealth.entrypoints=websecure"
-  - "traefik.http.routers.app123-stealth.tls=true"
-  - "traefik.http.routers.app123-stealth.tls.certresolver=lecert"
-  - "traefik.http.routers.app123-stealth.tls.domains[0].main=*.stealth.com"
-  - "traefik.http.services.app123-stealth.loadbalancer.server.port=3000"
+  - 'traefik.enable=true'
+  - 'traefik.http.routers.app123-stealth.rule=Host(`app123.stealth.com`)'
+  - 'traefik.http.routers.app123-stealth.entrypoints=websecure'
+  - 'traefik.http.routers.app123-stealth.tls=true'
+  - 'traefik.http.routers.app123-stealth.tls.certresolver=lecert'
+  - 'traefik.http.routers.app123-stealth.tls.domains[0].main=*.stealth.com'
+  - 'traefik.http.services.app123-stealth.loadbalancer.server.port=3000'
 
   # Domain custom user (ditambahkan setelah verifikasi)
-  - "traefik.http.routers.app123-custom.rule=Host(`toko-user.com`) || Host(`www.toko-user.com`)"
-  - "traefik.http.routers.app123-custom.entrypoints=websecure"
-  - "traefik.http.routers.app123-custom.tls=true"
-  - "traefik.http.routers.app123-custom.tls.certresolver=lecert"
-  - "traefik.http.services.app123-custom.loadbalancer.server.port=3000"
+  - 'traefik.http.routers.app123-custom.rule=Host(`toko-user.com`) || Host(`www.toko-user.com`)'
+  - 'traefik.http.routers.app123-custom.entrypoints=websecure'
+  - 'traefik.http.routers.app123-custom.tls=true'
+  - 'traefik.http.routers.app123-custom.tls.certresolver=lecert'
+  - 'traefik.http.services.app123-custom.loadbalancer.server.port=3000'
 ```
 
 Kedua router menunjuk ke service dengan port yang sama; yang berbeda hanya aturan host dan sertifikatnya.
@@ -160,11 +160,11 @@ Verifikasi kepemilikan wajib dilakukan agar pengguna tidak bisa mengklaim domain
 
 ## Model data yang diusulkan (di Laravel for Go)
 
-| Tabel | Kolom utama |
-|---|---|
-| `apps` | `id`, `user_id`, nama aplikasi, `slug` (unik, dipakai sebagai subdomain) |
-| `deployments` | `id`, `app_id`, image hasil build, `container_id`, `port`, status, `created_at` |
-| `domains` | `id`, `deployment_id`/`app_id`, `type` (`subdomain`/`custom`), `host`, `verification_token`, `status` (`pending`/`verified`) |
+| Tabel         | Kolom utama                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `apps`        | `id`, `user_id`, nama aplikasi, `slug` (unik, dipakai sebagai subdomain)                                                     |
+| `deployments` | `id`, `app_id`, image hasil build, `container_id`, `port`, status, `created_at`                                              |
+| `domains`     | `id`, `deployment_id`/`app_id`, `type` (`subdomain`/`custom`), `host`, `verification_token`, `status` (`pending`/`verified`) |
 
 Implementasi migration mengikuti pola `database/migrations` yang sudah ada di proyek.
 
@@ -189,11 +189,11 @@ Slug yang sudah dipakai panel tidak boleh bisa diklaim aplikasi user. Daftar slu
 
 ## Biaya
 
-| Komponen | Biaya |
-|---|---|
-| Traefik Proxy (MIT) | Gratis, tanpa batas |
-| Let's Encrypt | Gratis |
-| Docker Engine | Gratis |
+| Komponen             | Biaya                     |
+| -------------------- | ------------------------- |
+| Traefik Proxy (MIT)  | Gratis, tanpa batas       |
+| Let's Encrypt        | Gratis                    |
+| Docker Engine        | Gratis                    |
 | VPS + domain Stealth | Berbayar, sesuai provider |
 
 ## Tahap implementasi
