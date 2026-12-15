@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { BadgeCheck, Users as UsersIcon } from 'lucide-react';
 
 import AppLayout from '../../layouts/AppLayout';
+import { formatBytes } from '../../lib/format';
 
 type UserRow = {
   id: number;
@@ -10,6 +11,7 @@ type UserRow = {
   role: string;
   email_verified_at: string | null;
   created_at: string;
+  storage_bytes: number;
 };
 
 type UsersProps = {
@@ -71,6 +73,9 @@ export default function Users({ users }: UsersProps) {
                     Status
                   </th>
                   <th scope="col" className="px-4 py-3 font-medium">
+                    Storage
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Joined
                   </th>
                 </tr>
@@ -113,6 +118,9 @@ export default function Users({ users }: UsersProps) {
                           Unverified
                         </span>
                       )}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                      {formatBytes(user.storage_bytes ?? 0)}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                       {formatDate(user.created_at)}

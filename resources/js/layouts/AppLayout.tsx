@@ -7,6 +7,7 @@ import {
   ChevronsRight,
   Database,
   Globe,
+  HardDrive,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -210,6 +211,7 @@ function SidebarContent({
           items: [
             { label: 'Applications', icon: AppWindow },
             { label: 'Databases', icon: Database },
+            { label: 'Storage', icon: HardDrive, href: '/customer/storage' },
             { label: 'Deployments', icon: Rocket },
             { label: 'Domains', icon: Globe },
           ],
@@ -484,7 +486,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </span>
           </header>
 
-          <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+          <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
             {children}
           </main>
         </div>

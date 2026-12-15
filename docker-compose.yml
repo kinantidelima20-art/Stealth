@@ -34,6 +34,37 @@ services:
     networks:
       - stealth-internal
 
+  garage:
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    command: ['/garage', 'server', '--single-node']
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET wajib diisi di deploy/.env}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?GARAGE_ADMIN_TOKEN wajib diisi di deploy/.env}
+    volumes:
+      - garage-data:/var/lib/garage
+      - ./garage.toml:/etc/garage.toml:ro
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=stealth-edge'
+      # S3 API (presigned URLs + customer S3 clients) on s3.<domain>;
+      # Garage has no anonymous S3 access, so public buckets are served
+      # by its website endpoint as <bucket>.<domain> (one wildcard level,
+      # which Cloudflare's free Universal SSL certificate covers).
+      - 'traefik.http.routers.stealth-s3.rule=Host(`s3.nazxf.my.id`)'
+      - 'traefik.http.routers.stealth-s3.entrypoints=web'
+      - 'traefik.http.routers.stealth-s3.priority=100'
+      - 'traefik.http.routers.stealth-s3.service=stealth-s3'
+      - 'traefik.http.services.stealth-s3.loadbalancer.server.port=3900'
+      - 'traefik.http.routers.stealth-files.rule=HostRegexp(`^[a-z0-9-]+\.nazxf\.my\.id$$`)'
+      - 'traefik.http.routers.stealth-files.entrypoints=web'
+      - 'traefik.http.routers.stealth-files.priority=10'
+      - 'traefik.http.routers.stealth-files.service=stealth-files'
+      - 'traefik.http.services.stealth-files.loadbalancer.server.port=3902'
+    networks:
+      - stealth-edge
+      - stealth-internal
+
   app:
     build: .
     image: stealth-app:local
@@ -50,6 +81,11 @@ services:
       REDIS_URL: redis://redis:6379
       INERTIA_SSR: 'true'
       INERTIA_SSR_URL: http://ssr:13714
+      GARAGE_ADMIN_URL: http://garage:3903
+      STORAGE_INTERNAL_ENDPOINT: http://garage:3900
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-https://s3.nazxf.my.id}
+      STORAGE_WEB_HOST: ${STORAGE_WEB_HOST:-nazxf.my.id}
+      STORAGE_REGION: garage
     volumes:
       - app-storage:/app/storage
     ports:
@@ -60,6 +96,8 @@ services:
       redis:
         condition: service_healthy
       ssr:
+        condition: service_started
+      garage:
         condition: service_started
     labels:
       - 'traefik.enable=true'
@@ -98,6 +136,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       - app
+      - garage
     networks:
       - stealth-edge
 
@@ -105,6 +144,7 @@ volumes:
   pgdata:
   redisdata:
   app-storage:
+  garage-data:
 
 networks:
   stealth-edge:

@@ -12,12 +12,15 @@ export const labelClass = 'mb-2 block text-sm font-medium select-none';
 export function AuthShell({
   name,
   centered,
+  authLink,
   children,
 }: {
   name: string;
   centered?: boolean;
+  authLink?: { href: string; label: string };
   children: ReactNode;
 }) {
+  const headerLink = authLink ?? { href: '/sign-up', label: 'Sign up' };
   return (
     <div className="relative min-h-screen bg-white font-sans text-[#171717] dark:bg-[#0f0f0f] dark:text-[#f5f5f5]">
       <header className="absolute inset-x-0 top-5 z-10 flex items-center justify-between px-4">
@@ -43,10 +46,10 @@ export function AuthShell({
           <span className="text-base font-semibold">{name}</span>
         </Link>
         <Link
-          href="/sign-up"
+          href={headerLink.href}
           className="flex h-9 items-center rounded-[8px] bg-white px-3 text-sm font-medium text-[#171717] ring-1 ring-black/10 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:bg-[#0f0f0f] dark:text-[#f5f5f5] dark:ring-white/15 dark:hover:bg-neutral-800/60"
         >
-          Sign up
+          {headerLink.label}
         </Link>
       </header>
 
