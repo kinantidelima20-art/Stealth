@@ -36,7 +36,7 @@ func (u *User) HomePath() string {
 		return "/admin"
 	}
 
-	return "/customer"
+	return "/dashboard"
 }
 
 const inkfolkBaseURL = "https://ink-folk.vercel.app/api/v1"

@@ -30,7 +30,7 @@ func TestUsersCanSignUp(t *testing.T) {
 	client := tests.New(t)
 
 	client.Post("/sign-up", signupForm("New Person", "New@Example.com", "password123")).
-		AssertRedirect("/customer").AssertAuthenticated()
+		AssertRedirect("/dashboard").AssertAuthenticated()
 
 	user, err := model.Query[models.User]().WhereEq("email", "new@example.com").First(client.Context())
 	if err != nil {
@@ -63,5 +63,5 @@ func TestSignedInUserIsRedirectedFromSignUp(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Get("/sign-up").AssertRedirect("/customer")
+	client.ActingAs(&user).Get("/sign-up").AssertRedirect("/dashboard")
 }

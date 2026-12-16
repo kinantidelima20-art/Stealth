@@ -29,7 +29,7 @@ func TestCustomerPageRendersForCustomer(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Get("/customer").AssertOK().AssertInertia("customer/Customer").
+	client.ActingAs(&user).Get("/dashboard").AssertOK().AssertInertia("customer/Customer").
 		AssertProp("auth.name", user.Name).
 		AssertProp("auth.role", "customer").
 		AssertProp("auth.avatarUrl", fmt.Sprintf("https://ink-folk.vercel.app/api/v1/folk/svg?seed=%d", user.ID))
@@ -39,14 +39,14 @@ func TestCustomerIsRedirectedFromAdminPageToCustomerPage(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Get("/admin").AssertRedirect("/customer")
+	client.ActingAs(&user).Get("/admin").AssertRedirect("/dashboard")
 }
 
 func TestAdminIsRedirectedFromCustomerPageToAdminPage(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.User.State(factories.Admin))
 
-	client.ActingAs(&admin).Get("/customer").AssertRedirect("/admin")
+	client.ActingAs(&admin).Get("/dashboard").AssertRedirect("/admin")
 }
 
 func TestGuestIntendedAdminPageIsNotHonouredForCustomerLogin(t *testing.T) {
@@ -58,13 +58,13 @@ func TestGuestIntendedAdminPageIsNotHonouredForCustomerLogin(t *testing.T) {
 	client.Post("/login", url.Values{
 		"email":    {user.Email},
 		"password": {"password"},
-	}).AssertRedirect("/customer").AssertAuthenticatedAs(&user)
+	}).AssertRedirect("/dashboard").AssertAuthenticatedAs(&user)
 }
 
 func TestGuestIsRedirectedFromCustomerPageToLogin(t *testing.T) {
 	client := tests.New(t)
 
-	client.Get("/customer").AssertRedirect("/login")
+	client.Get("/dashboard").AssertRedirect("/login")
 }
 
 func TestUsersCanLogOut(t *testing.T) {

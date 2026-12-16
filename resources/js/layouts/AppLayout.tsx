@@ -275,10 +275,10 @@ function SidebarContent({
             {
               label: 'Overview',
               icon: LayoutDashboard,
-              href: '/customer',
+              href: '/dashboard',
               exact: true,
             },
-            { label: 'AI Agent', icon: Bot, href: '/customer/agent' },
+            { label: 'AI Agent', icon: Bot, href: '/agent' },
           ],
         },
         {
@@ -286,11 +286,11 @@ function SidebarContent({
           items: [
             { label: 'Applications', icon: AppWindow },
             { label: 'Databases', icon: Database },
-            { label: 'Storage', icon: HardDrive, href: '/customer/storage' },
+            { label: 'Storage', icon: HardDrive, href: '/storage' },
             {
               label: 'Deployments',
               icon: Rocket,
-              href: '/customer/deployments',
+              href: '/deployments',
             },
             { label: 'Domains', icon: Globe },
           ],

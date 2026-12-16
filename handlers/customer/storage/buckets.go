@@ -79,7 +79,7 @@ func StoreBucket(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Bucket created.")
 
-	return web.Redirect("/customer/storage")
+	return web.Redirect("/storage")
 }
 
 func DestroyBucket(r *web.Request) *web.Response {
@@ -102,7 +102,7 @@ func DestroyBucket(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Bucket deleted.")
 
-	return web.Redirect("/customer/storage")
+	return web.Redirect("/storage")
 }
 
 func TogglePublic(r *web.Request) *web.Response {

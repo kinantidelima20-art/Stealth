@@ -78,7 +78,7 @@ export default function StorageBucket({
   quotaBytes,
 }: StorageBucketProps) {
   const list = entries ?? [];
-  const showPath = `/customer/storage/${bucket.bucket}`;
+  const showPath = `/storage/${bucket.bucket}`;
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -99,8 +99,11 @@ export default function StorageBucket({
       size: file.size,
     });
     const headers = (presigned.headers ?? {}) as Record<string, string>;
-    const response = await fetch(String(presigned.url), {
-      method: String(presigned.method ?? 'PUT'),
+    const uploadURL = typeof presigned.url === 'string' ? presigned.url : '';
+    const method =
+      typeof presigned.method === 'string' ? presigned.method : 'PUT';
+    const response = await fetch(uploadURL, {
+      method,
       headers,
       body: file,
     });
@@ -143,7 +146,7 @@ export default function StorageBucket({
 
   async function downloadURL(entry: Entry): Promise<string> {
     const data = await postJSON(`${showPath}/downloads`, { path: entry.path });
-    return String(data.url ?? '');
+    return typeof data.url === 'string' ? data.url : '';
   }
 
   async function open(entry: Entry) {

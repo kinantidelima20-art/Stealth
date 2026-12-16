@@ -44,7 +44,7 @@ func TestUsersCanResetTheirPassword(t *testing.T) {
 	client.Post("/login", url.Values{
 		"email":    {user.Email},
 		"password": {"new-password"},
-	}).AssertRedirect("/customer").AssertAuthenticatedAs(&user)
+	}).AssertRedirect("/dashboard").AssertAuthenticatedAs(&user)
 }
 
 func TestAnExpiredResetLinkShowsTheForgotPasswordPage(t *testing.T) {

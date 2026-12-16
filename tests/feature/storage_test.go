@@ -158,14 +158,14 @@ func (f *fakeStorage) Region() string { return "garage" }
 func TestGuestIsRedirectedFromStorage(t *testing.T) {
 	client := tests.New(t)
 
-	client.Get("/customer/storage").AssertRedirect("/login")
+	client.Get("/storage").AssertRedirect("/login")
 }
 
 func TestAdminIsRedirectedFromStorage(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.User.State(factories.Admin))
 
-	client.ActingAs(&admin).Get("/customer/storage").AssertRedirect("/admin")
+	client.ActingAs(&admin).Get("/storage").AssertRedirect("/admin")
 }
 
 func TestCustomerCanViewEmptyStorage(t *testing.T) {
@@ -174,7 +174,7 @@ func TestCustomerCanViewEmptyStorage(t *testing.T) {
 	services.From(client.Context()).Storage = fake
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Get("/customer/storage").AssertOK().AssertInertia("customer/Storage").
+	client.ActingAs(&user).Get("/storage").AssertOK().AssertInertia("customer/Storage").
 		AssertProp("endpoint", "https://s3.nazxf.my.id")
 }
 
@@ -184,10 +184,10 @@ func TestCustomerCanCreateBucket(t *testing.T) {
 	services.From(client.Context()).Storage = fake
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).From("/customer/storage").Post("/customer/storage/buckets", url.Values{
+	client.ActingAs(&user).From("/storage").Post("/storage/buckets", url.Values{
 		"name":   {"photos"},
 		"public": {"1"},
-	}).AssertRedirect("/customer/storage")
+	}).AssertRedirect("/storage")
 
 	full := fmt.Sprintf("u%d-photos", user.ID)
 	bucket := fake.buckets[full]
@@ -198,7 +198,7 @@ func TestCustomerCanCreateBucket(t *testing.T) {
 		t.Fatal("expected bucket to be created public")
 	}
 
-	client.ActingAs(&user).Get("/customer/storage").AssertOK().
+	client.ActingAs(&user).Get("/storage").AssertOK().
 		AssertProp("buckets.0.name", "photos").
 		AssertProp("buckets.0.public", true)
 }
@@ -209,7 +209,7 @@ func TestBucketNameValidation(t *testing.T) {
 	services.From(client.Context()).Storage = fake
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).From("/customer/storage").Post("/customer/storage/buckets", url.Values{
+	client.ActingAs(&user).From("/storage").Post("/storage/buckets", url.Values{
 		"name": {"Bad Name!"},
 	}).AssertRedirectBackWithErrors("name")
 
@@ -240,15 +240,15 @@ func TestUploadURLRejectsOverQuotaAndDuplicates(t *testing.T) {
 	}
 	fake.buckets[bucket.Bucket].objects["hello.txt"] = models.StorageQuotaBytes - 10
 
-	client.ActingAs(&user).PostJSON("/customer/storage/"+bucket.Bucket+"/uploads", map[string]any{
+	client.ActingAs(&user).PostJSON("/storage/"+bucket.Bucket+"/uploads", map[string]any{
 		"folder": "", "name": "hello.txt", "size": 5,
 	}).AssertStatus(409)
 
-	client.ActingAs(&user).PostJSON("/customer/storage/"+bucket.Bucket+"/uploads", map[string]any{
+	client.ActingAs(&user).PostJSON("/storage/"+bucket.Bucket+"/uploads", map[string]any{
 		"folder": "", "name": "new.txt", "size": 100,
 	}).AssertStatus(413)
 
-	client.ActingAs(&user).PostJSON("/customer/storage/"+bucket.Bucket+"/uploads", map[string]any{
+	client.ActingAs(&user).PostJSON("/storage/"+bucket.Bucket+"/uploads", map[string]any{
 		"folder": "", "name": "ok.txt", "size": 5,
 	}).AssertOK().AssertSee("sig=put")
 }
@@ -259,7 +259,7 @@ func TestRotateCredentialShowsSecretOnce(t *testing.T) {
 	services.From(client.Context()).Storage = fake
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).PostJSON("/customer/storage/credentials/rotate", nil).
+	client.ActingAs(&user).PostJSON("/storage/credentials/rotate", nil).
 		AssertOK().AssertSee("secretKey").AssertSee("secret-GKfake")
 
 	credential, err := model.Query[models.StorageCredential]().WhereEq("user_id", user.ID).First(client.Context())
@@ -270,7 +270,7 @@ func TestRotateCredentialShowsSecretOnce(t *testing.T) {
 		t.Fatalf("expected only the access key stored, got %q", credential.AccessKey)
 	}
 
-	response := client.ActingAs(&user).Get("/customer/storage").AssertOK().
+	response := client.ActingAs(&user).Get("/storage").AssertOK().
 		AssertProp("credential.access_key", credential.AccessKey)
 	_ = response
 }
@@ -281,15 +281,15 @@ func TestToggleBucketPublic(t *testing.T) {
 	services.From(client.Context()).Storage = fake
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Post("/customer/storage/buckets", url.Values{
+	client.ActingAs(&user).Post("/storage/buckets", url.Values{
 		"name": {"docs"},
-	}).AssertRedirect("/customer/storage")
+	}).AssertRedirect("/storage")
 
 	full := fmt.Sprintf("u%d-docs", user.ID)
-	client.ActingAs(&user).From("/customer/storage").Post("/customer/storage/buckets/"+full+"/toggle-public", url.Values{}).
-		AssertRedirect("/customer/storage")
+	client.ActingAs(&user).From("/storage").Post("/storage/buckets/"+full+"/toggle-public", url.Values{}).
+		AssertRedirect("/storage")
 
-	client.ActingAs(&user).Get("/customer/storage").AssertOK().
+	client.ActingAs(&user).Get("/storage").AssertOK().
 		AssertProp("buckets.0.public", true)
 	if !fake.buckets[full].public {
 		t.Fatal("expected fake bucket to become public")

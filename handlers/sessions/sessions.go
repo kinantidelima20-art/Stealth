@@ -99,7 +99,12 @@ func intendedAllowed(intended string, isAdmin bool) bool {
 		return false
 	case parsed.Path == "/admin" || strings.HasPrefix(parsed.Path, "/admin/"):
 		return isAdmin
-	case parsed.Path == "/customer" || strings.HasPrefix(parsed.Path, "/customer/"):
+	case parsed.Path == "/dashboard" ||
+		parsed.Path == "/agent" ||
+		parsed.Path == "/storage" ||
+		strings.HasPrefix(parsed.Path, "/storage/") ||
+		parsed.Path == "/deployments" ||
+		strings.HasPrefix(parsed.Path, "/deployments/"):
 		return !isAdmin
 	}
 

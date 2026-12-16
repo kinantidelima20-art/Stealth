@@ -105,7 +105,7 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
       const count = services.length;
       const x = 72 + (count % 3) * 280;
       const y = 72 + Math.floor(count / 3) * 190;
-      const created = (await postJSON('/customer/deployments/services', {
+      const created = (await postJSON('/deployments/services', {
         kind,
         x,
         y,
@@ -123,7 +123,7 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
     setDeploying(true);
     setFailure(null);
     try {
-      const data = await postJSON('/customer/deployments/deploy');
+      const data = await postJSON('/deployments/deploy');
       const updated = (data.services ?? []) as DeploymentService[];
       if (Array.isArray(updated) && updated.length > 0) {
         setServices(updated);
@@ -142,7 +142,7 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
   async function removeService(id: number) {
     setFailure(null);
     try {
-      await postJSON(`/customer/deployments/services/${id}/delete`, {});
+      await postJSON(`/deployments/services/${id}/delete`, {});
       setServices((current) => current.filter((service) => service.id !== id));
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'Request failed.');
@@ -200,7 +200,7 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
     ) {
       return;
     }
-    void postJSON(`/customer/deployments/services/${drag.id}/move`, {
+    void postJSON(`/deployments/services/${drag.id}/move`, {
       x: drag.lastX,
       y: drag.lastY,
     }).catch((error) => {
