@@ -13,6 +13,7 @@ import {
   Moon,
   Rocket,
   ScrollText,
+  Search,
   Settings,
   Sun,
   Users,
@@ -230,6 +231,8 @@ function SidebarContent({
 }) {
   const page = usePage();
   const { theme, setTheme } = useTheme();
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const props = page.props as { name?: unknown; auth?: AuthUser };
   const appName = typeof props.name === 'string' ? props.name : 'Stealth';
   const user = props.auth;
@@ -310,6 +313,24 @@ function SidebarContent({
     !item.external &&
     (url === item.href || (!item.exact && url.startsWith(`${item.href}/`)));
 
+  const normalizedQuery = query.trim().toLowerCase();
+  const matches = (item: NavItem) =>
+    item.label.toLowerCase().includes(normalizedQuery);
+  const visibleGroups = normalizedQuery
+    ? groups
+        .map((group) => ({
+          ...group,
+          items: group.items.filter(matches),
+        }))
+        .filter((group) => group.items.length > 0)
+    : groups;
+  const visibleGeneral = normalizedQuery ? general.filter(matches) : general;
+  const hasResults = visibleGroups.length > 0 || visibleGeneral.length > 0;
+  const handleNavigate = () => {
+    setQuery('');
+    onNavigate?.();
+  };
+
   return (
     <div className="flex h-full flex-col">
       {/* Brand + collapse */}
@@ -352,6 +373,53 @@ function SidebarContent({
         )}
       </div>
 
+      {/* Search */}
+      {!collapsed ? (
+        <div className="shrink-0 px-3 pt-3">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-sidebar-foreground/40"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchRef}
+              type="search"
+              data-sidebar-search
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  setQuery('');
+                  searchRef.current?.blur();
+                }
+              }}
+              placeholder="Search..."
+              aria-label="Search sidebar"
+              className="h-8 w-full rounded-md border border-sidebar-border bg-sidebar-accent/50 pr-11 pl-8 text-sm text-sidebar-foreground outline-none placeholder:text-sidebar-foreground/40 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            />
+            <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-sidebar-border bg-sidebar px-1.5 py-0.5 font-mono text-[10px] text-sidebar-foreground/40">
+              ⌘K
+            </kbd>
+          </div>
+        </div>
+      ) : (
+        onToggleCollapse && (
+          <div className="flex shrink-0 justify-center px-2 pt-3">
+            <Button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label="Search"
+              title="Search (Ctrl+K)"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-sidebar-foreground/50"
+            >
+              <Search className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        )
+      )}
+
       {/* Nav */}
       <nav
         aria-label="Dashboard"
@@ -359,7 +427,7 @@ function SidebarContent({
           collapsed ? 'px-2' : 'px-3'
         }`}
       >
-        {groups.map((group, i) => (
+        {visibleGroups.map((group, i) => (
           <div key={group.title} className={i > 0 ? 'mt-6' : undefined}>
             {collapsed ? (
               <div
@@ -378,7 +446,7 @@ function SidebarContent({
                     item={item}
                     active={isActive(item)}
                     collapsed={collapsed}
-                    onNavigate={onNavigate}
+                    onNavigate={handleNavigate}
                   />
                 </li>
               ))}
@@ -386,30 +454,38 @@ function SidebarContent({
           </div>
         ))}
 
-        <div className="mt-6">
-          {collapsed ? (
-            <div
-              aria-hidden="true"
-              className="mx-auto mb-3 h-px w-6 bg-sidebar-border"
-            />
-          ) : (
-            <p className="px-2.5 pb-1.5 font-mono text-[11px] font-medium tracking-wider text-sidebar-foreground/40 uppercase">
-              General
-            </p>
-          )}
-          <ul className="flex flex-col gap-0.5">
-            {general.map((item) => (
-              <li key={item.label}>
-                <NavLink
-                  item={item}
-                  active={false}
-                  collapsed={collapsed}
-                  onNavigate={onNavigate}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
+        {normalizedQuery && !hasResults && (
+          <p className="px-2.5 py-6 text-center text-xs text-sidebar-foreground/50">
+            No results
+          </p>
+        )}
+
+        {visibleGeneral.length > 0 && (
+          <div className="mt-6">
+            {collapsed ? (
+              <div
+                aria-hidden="true"
+                className="mx-auto mb-3 h-px w-6 bg-sidebar-border"
+              />
+            ) : (
+              <p className="px-2.5 pb-1.5 font-mono text-[11px] font-medium tracking-wider text-sidebar-foreground/40 uppercase">
+                General
+              </p>
+            )}
+            <ul className="flex flex-col gap-0.5">
+              {visibleGeneral.map((item) => (
+                <li key={item.label}>
+                  <NavLink
+                    item={item}
+                    active={false}
+                    collapsed={collapsed}
+                    onNavigate={handleNavigate}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </nav>
 
       {/* Footer: account menu */}
@@ -522,6 +598,40 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       return !value;
     });
   };
+
+  useEffect(() => {
+    const focusSearch = () => {
+      const input = Array.from(
+        document.querySelectorAll<HTMLInputElement>('[data-sidebar-search]'),
+      ).find((element) => element.offsetParent !== null);
+      input?.focus();
+      input?.select();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'k'
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (window.matchMedia('(min-width: 1024px)').matches) {
+        if (collapsed) {
+          toggleCollapse();
+          requestAnimationFrame(() => requestAnimationFrame(focusSearch));
+        } else {
+          focusSearch();
+        }
+      } else if (!mobileOpen) {
+        setMobileOpen(true);
+        requestAnimationFrame(() => requestAnimationFrame(focusSearch));
+      } else {
+        focusSearch();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [collapsed, mobileOpen]);
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground antialiased">
