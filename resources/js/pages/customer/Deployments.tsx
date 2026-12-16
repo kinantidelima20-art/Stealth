@@ -8,7 +8,7 @@ import {
 
 import AppLayout from '../../layouts/AppLayout';
 import { Button } from '../../components/ui/button';
-import { cn } from '../../lib/utils';
+import { cn, postJSON } from '../../lib/utils';
 
 type ServiceKind = 'postgres' | 'redis' | 'app';
 type ServiceStatus = 'draft' | 'deployed';
@@ -23,8 +23,16 @@ type DeploymentService = {
   connection: string;
 };
 
+type DeploymentLimits = {
+  maxServices: number;
+  minCoordinate: number;
+  maxCoordinate: number;
+};
+
 type DeploymentsProps = {
   services: DeploymentService[];
+  limits: DeploymentLimits;
+  kinds: ServiceKind[];
 };
 
 const KIND_META: Record<
@@ -52,26 +60,11 @@ const KIND_META: Record<
   },
 };
 
-async function postJSON(url: string, body?: unknown) {
-  const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
-  if (!response.ok) {
-    throw new Error(
-      typeof data.error === 'string' ? data.error : 'Request failed.',
-    );
-  }
-  return data;
-}
-
-export default function Deployments({ services: initial }: DeploymentsProps) {
+export default function Deployments({
+  services: initial,
+  limits,
+  kinds,
+}: DeploymentsProps) {
   const [services, setServices] = useState<DeploymentService[]>(initial ?? []);
   const [adding, setAdding] = useState<ServiceKind | null>(null);
   const [deploying, setDeploying] = useState(false);
@@ -123,15 +116,10 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
     setDeploying(true);
     setFailure(null);
     try {
-      const data = await postJSON('/deployments/deploy');
-      const updated = (data.services ?? []) as DeploymentService[];
-      if (Array.isArray(updated) && updated.length > 0) {
-        setServices(updated);
-      } else {
-        setServices((current) =>
-          current.map((service) => ({ ...service, status: 'deployed' })),
-        );
-      }
+      const data = (await postJSON('/deployments/deploy')) as {
+        services?: DeploymentService[];
+      };
+      setServices(data.services ?? []);
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'Request failed.');
     } finally {
@@ -172,12 +160,18 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
     const drag = dragRef.current;
     if (!drag) return;
     const x = Math.max(
-      0,
-      Math.min(2000, Math.round(drag.originX + event.clientX - drag.startX)),
+      limits.minCoordinate,
+      Math.min(
+        limits.maxCoordinate,
+        Math.round(drag.originX + event.clientX - drag.startX),
+      ),
     );
     const y = Math.max(
-      0,
-      Math.min(2000, Math.round(drag.originY + event.clientY - drag.startY)),
+      limits.minCoordinate,
+      Math.min(
+        limits.maxCoordinate,
+        Math.round(drag.originY + event.clientY - drag.startY),
+      ),
     );
     drag.lastX = x;
     drag.lastY = y;
@@ -267,14 +261,16 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
               ? 'Canvas is empty'
               : `${services.length} service${services.length === 1 ? '' : 's'}`}
           </span>
-          {(['postgres', 'redis', 'app'] as ServiceKind[]).map((kind) => {
+          {kinds.map((kind) => {
             const meta = KIND_META[kind];
             return (
               <button
                 key={kind}
                 type="button"
                 onClick={() => addService(kind)}
-                disabled={adding !== null || services.length >= 12}
+                disabled={
+                  adding !== null || services.length >= limits.maxServices
+                }
                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
               >
                 {adding === kind ? (

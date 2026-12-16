@@ -9,8 +9,6 @@ const (
 
 	DeploymentStatusDraft    = "draft"
 	DeploymentStatusDeployed = "deployed"
-
-	DeploymentMaxServices = 12
 )
 
 type DeploymentService struct {

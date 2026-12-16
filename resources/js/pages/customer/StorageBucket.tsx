@@ -20,6 +20,7 @@ import { useRef, useState } from 'react';
 import AppLayout from '../../layouts/AppLayout';
 import { Button } from '../../components/ui/button';
 import { formatBytes, formatDate } from '../../lib/format';
+import { postJSON } from '../../lib/utils';
 
 type Bucket = {
   id: number;
@@ -49,25 +50,6 @@ type StorageBucketProps = {
 };
 
 const imageExtensions = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
-
-async function postJSON(url: string, body: unknown) {
-  const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
-  if (!response.ok) {
-    throw new Error(
-      typeof data.error === 'string' ? data.error : 'Request failed.',
-    );
-  }
-  return data;
-}
 
 export default function StorageBucket({
   bucket,
