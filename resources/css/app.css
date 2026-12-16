@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './fabric-theme.css';
 @import './cloud.css';
+@import '../js/components/arc/arc-tokens.css';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';

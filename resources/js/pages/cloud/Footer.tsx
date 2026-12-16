@@ -209,6 +209,12 @@ export function Footer() {
                 >
                   {'Support'}
                 </a>
+                <a
+                  href="https://rareui.com"
+                  className="hit-area-1 hover:text-shade-light-12 dark:hover:text-shade-dark-12"
+                >
+                  {'UI components by Rare UI'}
+                </a>
               </div>
               <div className="flex gap-5">
                 <a

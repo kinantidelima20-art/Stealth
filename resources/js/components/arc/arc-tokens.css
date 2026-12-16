@@ -1,0 +1,42 @@
+/* Arc UI design tokens mapped onto the app's theme variables. */
+:root {
+  --arc-surface: var(--background);
+  --arc-surface-raised: var(--card);
+  --arc-surface-muted: var(--muted);
+  --arc-text-secondary: var(--muted-foreground);
+  --arc-text-muted: var(--muted-foreground);
+  --arc-border: var(--border);
+  --arc-border-strong: var(--input);
+  --arc-success: oklch(0.596 0.145 163);
+  --arc-danger: oklch(0.586 0.253 17.585);
+  --arc-warning: oklch(0.666 0.179 58.318);
+  --arc-shadow-floating:
+    0 20px 48px rgb(0 0 0 / 0.105), 0 3px 10px rgb(0 0 0 / 0.045);
+  --arc-space-2: 0.5rem;
+  --arc-radius-panel: 1rem;
+  --arc-radius-pill: 9999px;
+  --arc-font-body: var(--font-sans);
+  --arc-text-xs: 0.75rem;
+  --arc-text-sm: 0.8125rem;
+  --arc-text-base: 0.9375rem;
+  --arc-tracking-body: -0.01em;
+  --arc-duration-instant: 100ms;
+  --arc-duration-fast: 150ms;
+  --arc-duration-standard: 200ms;
+  --arc-duration-spring: 440ms;
+  --arc-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --arc-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --arc-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark,
+[data-theme='dark'] {
+  --arc-text-secondary: oklch(0.77 0 0);
+  --arc-text-muted: oklch(0.64 0 0);
+  --arc-border-strong: oklch(0.4 0 0);
+  --arc-success: oklch(0.79 0.13 182);
+  --arc-danger: oklch(0.72 0.18 15);
+  --arc-warning: oklch(0.8 0.13 75);
+  --arc-shadow-floating:
+    0 20px 48px rgb(0 0 0 / 0.45), 0 3px 10px rgb(0 0 0 / 0.3);
+}
