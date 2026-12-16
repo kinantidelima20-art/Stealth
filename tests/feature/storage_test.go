@@ -1,12 +1,12 @@
 package feature_test
 
 import (
-	"context"
 	"fmt"
 	"net/url"
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/database/factories"
@@ -15,145 +15,6 @@ import (
 	"app/services"
 	"app/tests"
 )
-
-type fakeBucket struct {
-	name    string
-	public  bool
-	objects map[string]int64
-}
-
-type fakeStorage struct {
-	buckets map[string]*fakeBucket // by bucket name
-	byID    map[string]*fakeBucket
-	keys    map[string]string // access key -> name
-	grants  map[string]bool   // bucketID|accessKey
-	seq     int
-}
-
-func newFakeStorage() *fakeStorage {
-	return &fakeStorage{
-		buckets: map[string]*fakeBucket{},
-		byID:    map[string]*fakeBucket{},
-		keys:    map[string]string{},
-		grants:  map[string]bool{},
-	}
-}
-
-func (f *fakeStorage) CreateBucket(_ context.Context, bucket string, public bool) (string, error) {
-	f.seq++
-	id := fmt.Sprintf("gid-%d", f.seq)
-	b := &fakeBucket{name: bucket, public: public, objects: map[string]int64{}}
-	f.buckets[bucket] = b
-	f.byID[id] = b
-	return id, nil
-}
-
-func (f *fakeStorage) DeleteBucket(_ context.Context, bucket, _ string) error {
-	delete(f.buckets, bucket)
-	return nil
-}
-
-func (f *fakeStorage) SetPublic(_ context.Context, bucketID string, public bool) error {
-	f.byID[bucketID].public = public
-	return nil
-}
-
-func (f *fakeStorage) CreateKey(_ context.Context, name string) (string, string, error) {
-	f.seq++
-	access := fmt.Sprintf("GKfake%d", f.seq)
-	f.keys[access] = name
-	return access, "secret-" + access, nil
-}
-
-func (f *fakeStorage) DeleteKey(_ context.Context, accessKey string) error {
-	delete(f.keys, accessKey)
-	return nil
-}
-
-func (f *fakeStorage) AllowKey(_ context.Context, bucketID, accessKey string, _, _, _ bool) error {
-	f.grants[bucketID+"|"+accessKey] = true
-	return nil
-}
-
-func (f *fakeStorage) List(_ context.Context, bucket, dir string) ([]objstore.Entry, error) {
-	b := f.buckets[bucket]
-	entries := []objstore.Entry{}
-	seenDirs := map[string]bool{}
-	prefix := ""
-	if dir != "" {
-		prefix = dir + "/"
-	}
-	for key, size := range b.objects {
-		if !strings.HasPrefix(key, prefix) {
-			continue
-		}
-		rest := strings.TrimPrefix(key, prefix)
-		if strings.Contains(rest, "/") {
-			head := strings.SplitN(rest, "/", 2)[0]
-			if !seenDirs[head] {
-				seenDirs[head] = true
-				entries = append(entries, objstore.Entry{Name: head, Path: prefix + head, Folder: true})
-			}
-			continue
-		}
-		entries = append(entries, objstore.Entry{Name: rest, Path: key, Size: size})
-	}
-	return entries, nil
-}
-
-func (f *fakeStorage) Search(_ context.Context, bucket, query string) ([]objstore.Entry, error) {
-	b := f.buckets[bucket]
-	entries := []objstore.Entry{}
-	for key, size := range b.objects {
-		if strings.Contains(strings.ToLower(key), strings.ToLower(query)) {
-			entries = append(entries, objstore.Entry{Name: key, Path: key, Size: size})
-		}
-	}
-	return entries, nil
-}
-
-func (f *fakeStorage) Usage(_ context.Context, bucket string) (int64, error) {
-	var total int64
-	for _, size := range f.buckets[bucket].objects {
-		total += size
-	}
-	return total, nil
-}
-
-func (f *fakeStorage) Exists(_ context.Context, bucket, key string) (bool, error) {
-	_, ok := f.buckets[bucket].objects[key]
-	return ok, nil
-}
-
-func (f *fakeStorage) DeleteObject(_ context.Context, bucket, key string) error {
-	delete(f.buckets[bucket].objects, key)
-	return nil
-}
-
-func (f *fakeStorage) DeletePrefix(_ context.Context, bucket, prefix string) error {
-	for key := range f.buckets[bucket].objects {
-		if strings.HasPrefix(key, prefix) {
-			delete(f.buckets[bucket].objects, key)
-		}
-	}
-	return nil
-}
-
-func (f *fakeStorage) UploadURL(_ context.Context, bucket, key string) (objstore.Signed, error) {
-	return objstore.Signed{URL: "https://s3.example.test/" + bucket + "/" + key + "?sig=put", Method: "PUT", Headers: map[string]string{}}, nil
-}
-
-func (f *fakeStorage) DownloadURL(_ context.Context, bucket, key string) (string, error) {
-	return "https://s3.example.test/" + bucket + "/" + key + "?sig=get", nil
-}
-
-func (f *fakeStorage) PublicURL(_ context.Context, bucket, key string) (string, error) {
-	return "https://" + bucket + ".files.example.test/" + key, nil
-}
-
-func (f *fakeStorage) PublicEndpoint() string { return "https://s3.example.test" }
-
-func (f *fakeStorage) Region() string { return "garage" }
 
 func TestGuestIsRedirectedFromStorage(t *testing.T) {
 	client := tests.New(t)
@@ -170,8 +31,8 @@ func TestAdminIsRedirectedFromStorage(t *testing.T) {
 
 func TestCustomerCanViewEmptyStorage(t *testing.T) {
 	client := tests.New(t)
-	fake := newFakeStorage()
-	services.From(client.Context()).Storage = fake
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).Get("/storage").AssertOK().AssertInertia("customer/Storage").
@@ -180,8 +41,8 @@ func TestCustomerCanViewEmptyStorage(t *testing.T) {
 
 func TestCustomerCanCreateBucket(t *testing.T) {
 	client := tests.New(t)
-	fake := newFakeStorage()
-	services.From(client.Context()).Storage = fake
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).From("/storage").Post("/storage/buckets", url.Values{
@@ -190,11 +51,10 @@ func TestCustomerCanCreateBucket(t *testing.T) {
 	}).AssertRedirect("/storage")
 
 	full := fmt.Sprintf("u%d-photos", user.ID)
-	bucket := fake.buckets[full]
-	if bucket == nil {
-		t.Fatalf("expected fake bucket %s to exist", full)
+	if !memory.BucketExists(full) {
+		t.Fatalf("expected memory bucket %s to exist", full)
 	}
-	if !bucket.public {
+	if !memory.Public(full) {
 		t.Fatal("expected bucket to be created public")
 	}
 
@@ -205,32 +65,32 @@ func TestCustomerCanCreateBucket(t *testing.T) {
 
 func TestBucketNameValidation(t *testing.T) {
 	client := tests.New(t)
-	fake := newFakeStorage()
-	services.From(client.Context()).Storage = fake
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).From("/storage").Post("/storage/buckets", url.Values{
 		"name": {"Bad Name!"},
 	}).AssertRedirectBackWithErrors("name")
 
-	if len(fake.buckets) != 0 {
+	if memory.BucketCount() != 0 {
 		t.Fatal("expected no bucket to be created for an invalid name")
 	}
 }
 
 func TestUploadURLRejectsOverQuotaAndDuplicates(t *testing.T) {
 	client := tests.New(t)
-	fake := newFakeStorage()
-	services.From(client.Context()).Storage = fake
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
 	user := client.Create(factories.User)
 
 	bucket := models.StorageBucket{
-		UserID: user.ID, Name: "photos", Bucket: fmt.Sprintf("u%d-photos", user.ID), BucketID: "gid-1",
+		UserID: user.ID, Name: "photos", Bucket: fmt.Sprintf("u%d-photos", user.ID),
 	}
 	if err := model.Create(client.Context(), &bucket); err != nil {
 		t.Fatal(err)
 	}
-	id, err := fake.CreateBucket(client.Context(), bucket.Bucket, false)
+	id, err := memory.CreateBucket(client.Context(), bucket.Bucket, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +98,9 @@ func TestUploadURLRejectsOverQuotaAndDuplicates(t *testing.T) {
 	if err := model.Save(client.Context(), &bucket); err != nil {
 		t.Fatal(err)
 	}
-	fake.buckets[bucket.Bucket].objects["hello.txt"] = models.StorageQuotaBytes - 10
+	if err := memory.SeedObject(bucket.Bucket, "hello.txt", models.StorageQuotaBytes-10); err != nil {
+		t.Fatal(err)
+	}
 
 	client.ActingAs(&user).PostJSON("/storage/"+bucket.Bucket+"/uploads", map[string]any{
 		"folder": "", "name": "hello.txt", "size": 5,
@@ -255,12 +117,12 @@ func TestUploadURLRejectsOverQuotaAndDuplicates(t *testing.T) {
 
 func TestRotateCredentialShowsSecretOnce(t *testing.T) {
 	client := tests.New(t)
-	fake := newFakeStorage()
-	services.From(client.Context()).Storage = fake
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).PostJSON("/storage/credentials/rotate", nil).
-		AssertOK().AssertSee("secretKey").AssertSee("secret-GKfake")
+		AssertOK().AssertSee("secretKey").AssertSee("secret-GKmem")
 
 	credential, err := model.Query[models.StorageCredential]().WhereEq("user_id", user.ID).First(client.Context())
 	if err != nil {
@@ -277,8 +139,8 @@ func TestRotateCredentialShowsSecretOnce(t *testing.T) {
 
 func TestToggleBucketPublic(t *testing.T) {
 	client := tests.New(t)
-	fake := newFakeStorage()
-	services.From(client.Context()).Storage = fake
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).Post("/storage/buckets", url.Values{
@@ -291,7 +153,116 @@ func TestToggleBucketPublic(t *testing.T) {
 
 	client.ActingAs(&user).Get("/storage").AssertOK().
 		AssertProp("buckets.0.public", true)
-	if !fake.buckets[full].public {
-		t.Fatal("expected fake bucket to become public")
+	if !memory.Public(full) {
+		t.Fatal("expected memory bucket to become public")
+	}
+}
+
+func TestStorageIsolatesBucketsBetweenUsers(t *testing.T) {
+	client := tests.New(t)
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
+	owner := client.Create(factories.User)
+	other := client.Create(factories.User)
+
+	client.ActingAs(&owner).Post("/storage/buckets", url.Values{
+		"name": {"private"},
+	}).AssertRedirect("/storage")
+
+	full := fmt.Sprintf("u%d-private", owner.ID)
+	client.ActingAs(&other).Get("/storage/" + full).AssertStatus(404)
+	client.ActingAs(&other).PostJSON("/storage/"+full+"/uploads", map[string]any{
+		"folder": "", "name": "file.txt", "size": 1,
+	}).AssertStatus(404)
+}
+
+func TestDownloadURLAndObjectDeletion(t *testing.T) {
+	client := tests.New(t)
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Post("/storage/buckets", url.Values{
+		"name":   {"public"},
+		"public": {"1"},
+	}).AssertRedirect("/storage")
+	publicBucket := fmt.Sprintf("u%d-public", user.ID)
+
+	client.ActingAs(&user).PostJSON("/storage/"+publicBucket+"/downloads", map[string]any{
+		"path": "folder/file.txt",
+	}).AssertOK().AssertSee("files.example.test/folder/file.txt")
+
+	client.ActingAs(&user).Post("/storage/buckets", url.Values{
+		"name": {"private"},
+	}).AssertRedirect("/storage")
+	privateBucket := fmt.Sprintf("u%d-private", user.ID)
+
+	client.ActingAs(&user).PostJSON("/storage/"+privateBucket+"/downloads", map[string]any{
+		"path": "folder/file.txt",
+	}).AssertOK().AssertSee("sig=get")
+
+	if err := memory.SeedObject(privateBucket, "folder/a.txt", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := memory.SeedObject(privateBucket, "folder/b.txt", 1); err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&user).PostJSON("/storage/"+privateBucket+"/delete-object", map[string]any{
+		"path": "folder", "folder": true,
+	}).AssertOK().AssertSee("ok")
+	if memory.HasObject(privateBucket, "folder/a.txt") || memory.HasObject(privateBucket, "folder/b.txt") {
+		t.Fatal("expected folder objects to be deleted")
+	}
+}
+
+func TestStorageRejectsTraversal(t *testing.T) {
+	client := tests.New(t)
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Post("/storage/buckets", url.Values{
+		"name": {"files"},
+	}).AssertRedirect("/storage")
+	full := fmt.Sprintf("u%d-files", user.ID)
+
+	client.ActingAs(&user).PostJSON("/storage/"+full+"/uploads", map[string]any{
+		"folder": "../escape", "name": "file.txt", "size": 1,
+	}).AssertStatus(400)
+
+	client.ActingAs(&user).PostJSON("/storage/"+full+"/uploads", map[string]any{
+		"folder": "", "name": "../file.txt", "size": 1,
+	}).AssertStatus(400)
+
+	client.ActingAs(&user).PostJSON("/storage/"+full+"/downloads", map[string]any{
+		"path": "folder/..",
+	}).AssertStatus(400)
+}
+
+func TestRevokeCredentialRemovesKey(t *testing.T) {
+	client := tests.New(t)
+	memory := objstore.NewMemory()
+	services.From(client.Context()).Storage = memory
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).PostJSON("/storage/credentials/rotate", nil).AssertOK()
+
+	credential, err := model.Query[models.StorageCredential]().WhereEq("user_id", user.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !memory.HasKey(credential.AccessKey) {
+		t.Fatal("expected rotated key to exist")
+	}
+
+	client.ActingAs(&user).PostJSON("/storage/credentials/revoke", nil).
+		AssertOK().AssertSee("ok")
+
+	if memory.HasKey(credential.AccessKey) {
+		t.Fatal("expected revoked key to be deleted")
+	}
+	_, err = model.Query[models.StorageCredential]().WhereEq("user_id", user.ID).First(client.Context())
+	if !db.IsNotFound(err) {
+		t.Fatalf("expected credential record to be deleted, got %v", err)
 	}
 }

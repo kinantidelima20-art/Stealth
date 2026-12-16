@@ -62,10 +62,6 @@ func NewGarage(cfg Config) *Garage {
 	return &Garage{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second}}
 }
 
-func (g *Garage) PublicEndpoint() string { return g.cfg.PublicEndpoint }
-
-func (g *Garage) Region() string { return g.cfg.Region }
-
 // ensureAppKey imports the application key pair from the environment into
 // Garage. Importing is what makes the key stable across restarts: Garage
 // only ever shows a generated secret once, so a generated key's secret

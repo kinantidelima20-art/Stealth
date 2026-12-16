@@ -58,9 +58,4 @@ type Storage interface {
 	DownloadURL(ctx context.Context, bucket, key string) (string, error)
 	// PublicURL returns the anonymous website URL of a public object.
 	PublicURL(ctx context.Context, bucket, key string) (string, error)
-
-	// PublicEndpoint is the S3 endpoint customers point their clients at.
-	PublicEndpoint() string
-	// Region is the S3 region customers configure.
-	Region() string
 }
