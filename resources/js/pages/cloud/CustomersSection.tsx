@@ -1,3 +1,7 @@
+import { cloudSection } from './sections';
+
+const section = cloudSection('customers');
+
 type Quote = {
   segments: Array<string | { strong: string }>;
   name: string;
@@ -243,14 +247,14 @@ function QuoteItem({ quote }: { quote: Quote }) {
 export function CustomersSection() {
   return (
     <section
-      id="customers"
-      aria-labelledby="customers-title"
+      id={section.id}
+      aria-labelledby={`${section.id}-title`}
       className="flex flex-col border-t py-16 lg:py-20 gap-10 border-rule px-(--laravel-content-padding) lg:px-(--minimal-gutter) pb-0 lg:pb-0 xl:[--minimal-gutter:2.5rem]"
     >
       <div className="flex flex-col gap-6">
         <div className="flex max-w-[48rem] flex-col gap-2">
           <h2
-            id="customers-title"
+            id={`${section.id}-title`}
             className="text-2xl/[1.3] font-medium tracking-[-0.02em] text-pretty text-ink"
           >
             <span className="">

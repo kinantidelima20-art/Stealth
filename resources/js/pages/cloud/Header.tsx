@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { cloudSection } from './sections';
+
 type MenuLink = { href: string; label: string; desc: string };
 type MenuGroup = { title: string; links: MenuLink[] };
 
@@ -43,7 +45,7 @@ function MenuGroups({ groups }: { groups: MenuGroup[] }) {
 
 const PLATFORM_GROUPS: MenuGroup[] = [
   {
-    title: 'Deploy',
+    title: cloudSection('deploy').title,
     links: [
       {
         href: '/cloud/app-resources',
@@ -63,7 +65,7 @@ const PLATFORM_GROUPS: MenuGroup[] = [
     ],
   },
   {
-    title: 'Run',
+    title: cloudSection('run').title,
     links: [
       {
         href: '/cloud/preview-environments',
@@ -83,7 +85,7 @@ const PLATFORM_GROUPS: MenuGroup[] = [
     ],
   },
   {
-    title: 'Scale',
+    title: cloudSection('scale').title,
     links: [
       {
         href: '/cloud/autoscaling',

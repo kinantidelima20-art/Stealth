@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
+import { cloudSection } from './sections';
+
+const section = cloudSection('private-cloud');
 
 export function PrivateCloudSection() {
   const rootRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const h = rootRef.current?.querySelector('#private-cloud-title');
+    const h = rootRef.current?.querySelector(`#${section.id}-title`);
     if (h)
       h.innerHTML =
         "Your own private cloud, fully managed and isolated,<!-- --> <span class='text-[#A1AFC5]'>with enterprise-level support.</span>";
@@ -37,10 +40,10 @@ export function PrivateCloudSection() {
   return (
     <section
       ref={rootRef}
-      id="private-cloud"
+      id={section.id}
       data-theme="dark"
       data-nav-theme="dark"
-      aria-labelledby="private-cloud-title"
+      aria-labelledby={`${section.id}-title`}
       className="relative scroll-mt-[calc(4rem-1px)] border-t border-cloud-grid bg-surface shadow-[0_0_0_100vmax_var(--color-surface)] [clip-path:inset(0_-100vmax)] lg:-mx-px lg:border-x dark"
     >
       <div className="relative isolate overflow-hidden px-(--laravel-content-padding) pt-20 pb-28 max-sm:pb-12 lg:px-(--minimal-gutter) lg:pt-32 lg:pb-40">
@@ -167,7 +170,7 @@ export function PrivateCloudSection() {
           </div>
         </div>
         <h2
-          id="private-cloud-title"
+          id={`${section.id}-title`}
           className="max-w-[760px] text-3xl/[1.3] font-medium tracking-heading text-pretty text-slate-light-4 sm:text-[32px]/[1.31]"
         >
           {'Your own private cloud, fully managed and isolated,'}{' '}

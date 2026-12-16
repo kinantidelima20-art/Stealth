@@ -1,4 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { cloudSection } from './sections';
+
+const section = cloudSection('scale');
 
 import { ComputeSizesCycle } from './ComputeSizes';
 
@@ -488,14 +491,14 @@ export function ScaleSection() {
   return (
     <section
       ref={rootRef}
-      id="scale"
-      aria-labelledby="scale-title"
+      id={section.id}
+      aria-labelledby={`${section.id}-title`}
       className="flex flex-col border-t py-16 lg:py-20 gap-10 border-rule px-(--laravel-content-padding) lg:px-(--minimal-gutter) pb-0 lg:pb-0"
     >
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 max-w-none">
           <h2
-            id="scale-title"
+            id={`${section.id}-title`}
             className="text-xl/[1.3] font-medium tracking-[-0.02em] text-pretty text-ink block"
           >
             <span className="block text-2xl/[1.3] tracking-[-0.02em] text-balance">

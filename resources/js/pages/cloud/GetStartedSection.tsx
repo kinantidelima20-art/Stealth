@@ -1,14 +1,18 @@
+import { cloudSection } from './sections';
+
+const section = cloudSection('get-started');
+
 export function GetStartedSection() {
   return (
     <section
-      id="get-started"
-      aria-labelledby="get-started-title"
+      id={section.id}
+      aria-labelledby={`${section.id}-title`}
       className="flex flex-col border-t py-16 lg:py-20 gap-10 border-rule px-(--laravel-content-padding) lg:px-(--minimal-gutter) lg:pb-28"
     >
       <div className="flex flex-col gap-6">
         <div className="flex max-w-[48rem] flex-col gap-4">
           <h2
-            id="get-started-title"
+            id={`${section.id}-title`}
             className="text-[28px]/[1.2] font-medium tracking-[-0.03em] text-pretty text-shade-light-12 sm:text-[32px]/[1.2] dark:text-shade-dark-12"
           >
             <span className="">{'Ready to ship?'}</span>

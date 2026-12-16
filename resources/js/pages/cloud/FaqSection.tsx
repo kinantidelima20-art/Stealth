@@ -1,4 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { cloudSection } from './sections';
+
+const section = cloudSection('faq');
 
 export function FaqSection() {
   const rootRef = useRef<HTMLElement>(null);
@@ -41,14 +44,14 @@ export function FaqSection() {
   return (
     <section
       ref={rootRef}
-      id="faq"
-      aria-labelledby="faq-title"
+      id={section.id}
+      aria-labelledby={`${section.id}-title`}
       className="flex flex-col border-t py-16 lg:py-20 gap-10 border-rule px-(--laravel-content-padding) lg:px-(--minimal-gutter)"
     >
       <div className="flex flex-col gap-6">
         <div className="flex max-w-[48rem] flex-col gap-2">
           <h2
-            id="faq-title"
+            id={`${section.id}-title`}
             className="text-2xl/[1.3] font-medium tracking-[-0.02em] text-pretty text-ink"
           >
             <span className="">
