@@ -1,14 +1,12 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { Check, Eye, EyeOff, Lock } from 'lucide-react';
 import { AppleIcon, GitHubLogo, GoogleIcon } from '../../components/BrandLogos';
+import { Button } from '../../components/ui/button';
 import { useState } from 'react';
 
 type LoginProps = {
   name: string;
 };
-
-const socialButtonClass =
-  'flex h-10 w-full items-center justify-center gap-2 rounded-[8px] bg-white px-4 text-sm font-medium text-[#171717] ring-1 ring-black/10 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:bg-[#0f0f0f] dark:text-[#f5f5f5] dark:ring-white/15 dark:hover:bg-neutral-800/60 dark:focus-visible:ring-[#005aeb]/70';
 
 const inputClass =
   'h-10 w-full rounded-[8px] bg-white px-4 text-sm text-[#171717] ring-1 ring-black/10 outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-[#056dff]/60 dark:bg-[#0f0f0f] dark:text-[#f5f5f5] dark:ring-white/15 dark:focus:ring-[#005aeb]/70';
@@ -63,26 +61,32 @@ export default function Login({ name }: LoginProps) {
 
             <div className="flex flex-col gap-2">
               <div className="flex w-full flex-row gap-2">
-                <button
+                <Button
                   type="button"
                   aria-label="Continue with Google"
-                  className={`${socialButtonClass} flex-1`}
+                  variant="social"
+                  size="full"
+                  className="flex-1"
                 >
                   <GoogleIcon />
                   Google
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   aria-label="Continue with Apple"
-                  className={`${socialButtonClass} flex-1`}
+                  variant="social"
+                  size="full"
+                  className="flex-1"
                 >
                   <AppleIcon />
                   Apple
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   aria-label="Continue with GitHub"
-                  className={`${socialButtonClass} flex-1`}
+                  variant="social"
+                  size="full"
+                  className="flex-1"
                 >
                   <GitHubLogo
                     width="15"
@@ -91,12 +95,12 @@ export default function Login({ name }: LoginProps) {
                     focusable="false"
                   />
                   GitHub
-                </button>
+                </Button>
               </div>
-              <button type="button" className={socialButtonClass}>
+              <Button type="button" variant="social" size="full">
                 <Lock className="size-[18px]" aria-hidden="true" />
                 Continue with SSO
-              </button>
+              </Button>
             </div>
 
             <div className="my-5 flex items-center gap-4" aria-hidden="true">
@@ -212,13 +216,15 @@ export default function Login({ name }: LoginProps) {
                       </p>
                     )}
 
-                    <button
+                    <Button
                       type="submit"
                       disabled={processing}
-                      className="mt-4 flex h-10 w-full items-center justify-center rounded-[8px] bg-[linear-gradient(to_bottom,#2a83ff,#056dff)] px-4 text-sm font-medium text-white ring-1 ring-[#0458d6] outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-[#056dff]/60 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[linear-gradient(to_bottom,#2170ef,#005aeb)] dark:ring-[#004bb8] dark:focus-visible:ring-[#005aeb]/70"
+                      variant="gradient"
+                      size="authSubmit"
+                      className="mt-4"
                     >
                       Sign in
-                    </button>
+                    </Button>
                   </div>
                 );
               }}

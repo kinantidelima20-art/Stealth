@@ -23,6 +23,9 @@ import {
 import { useTheme } from 'next-themes';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
+
 type AuthUser = {
   name: string;
   email: string;
@@ -62,12 +65,13 @@ function ThemeToggle({ collapsed = false }: { collapsed?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
   return (
-    <button
+    <Button
       type="button"
       onClick={() => setTheme(dark ? 'light' : 'dark')}
       aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
       title={dark ? 'Light mode' : 'Dark mode'}
-      className="grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/70 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      variant="ghost"
+      size="icon"
     >
       {dark ? (
         <Sun className="size-4" aria-hidden="true" />
@@ -75,18 +79,18 @@ function ThemeToggle({ collapsed = false }: { collapsed?: boolean }) {
         <Moon className="size-4" aria-hidden="true" />
       )}
       {!collapsed && <span className="sr-only">Toggle theme</span>}
-    </button>
+    </Button>
   );
 }
 
 const itemClass = (active: boolean, collapsed: boolean) =>
-  `group relative flex h-8 items-center gap-2.5 rounded-md text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
-    collapsed ? 'justify-center px-2' : 'px-2.5'
-  } ${
+  cn(
+    'group relative flex h-8 items-center gap-2.5 rounded-md text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+    collapsed ? 'justify-center px-2' : 'px-2.5',
     active
       ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
-      : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground'
-  }`;
+      : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+  );
 
 function NavLink({
   item,
@@ -271,14 +275,16 @@ function SidebarContent({
           )}
         </Link>
         {onToggleCollapse && !collapsed && (
-          <button
+          <Button
             type="button"
             onClick={onToggleCollapse}
             aria-label="Collapse sidebar"
-            className="ml-auto grid size-7 shrink-0 place-items-center rounded-md text-sidebar-foreground/50 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            variant="ghost"
+            size="iconSm"
+            className="ml-auto text-sidebar-foreground/50"
           >
             <ChevronsLeft className="size-4" aria-hidden="true" />
-          </button>
+          </Button>
         )}
       </div>
 
@@ -390,26 +396,28 @@ function SidebarContent({
           }`}
         >
           <ThemeToggle collapsed={collapsed} />
-          <button
+          <Button
             type="button"
             onClick={() => router.post('/logout')}
             title={collapsed ? 'Sign out' : undefined}
-            className={`flex h-8 items-center gap-2 rounded-md text-sm text-sidebar-foreground/70 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
-              collapsed ? 'w-8 justify-center px-0' : 'flex-1 px-2.5'
-            }`}
+            variant="ghost"
+            size="nav"
+            className={collapsed ? 'w-8 justify-center px-0' : 'flex-1 px-2.5'}
           >
             <LogOut className="size-4 shrink-0" aria-hidden="true" />
             {!collapsed && 'Sign out'}
-          </button>
+          </Button>
           {onToggleCollapse && collapsed && (
-            <button
+            <Button
               type="button"
               onClick={onToggleCollapse}
               aria-label="Expand sidebar"
-              className="grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/50 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              variant="ghost"
+              size="icon"
+              className="text-sidebar-foreground/50"
             >
               <ChevronsRight className="size-4" aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -464,15 +472,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <div className="min-w-0 flex-1">
           {/* Mobile top bar */}
           <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur lg:hidden">
-            <button
+            <Button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
               aria-expanded={mobileOpen}
-              className="grid size-9 place-items-center rounded-md outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              variant="ghost"
+              size="icon"
+              className="size-9 shrink text-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring"
             >
               <Menu className="size-5" aria-hidden="true" />
-            </button>
+            </Button>
             <span className="flex items-center gap-2">
               <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
                 <BrandMark className="size-3.5" />
@@ -507,14 +517,16 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
           />
           <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl">
-            <button
+            <Button
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label="Close menu"
-              className="absolute top-3.5 right-3 z-10 grid size-8 place-items-center rounded-md text-sidebar-foreground/70 outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              variant="ghost"
+              size="icon"
+              className="absolute top-3.5 right-3 z-10 shrink hover:text-sidebar-foreground"
             >
               <X className="size-4" aria-hidden="true" />
-            </button>
+            </Button>
             <SidebarContent
               collapsed={false}
               onNavigate={() => setMobileOpen(false)}

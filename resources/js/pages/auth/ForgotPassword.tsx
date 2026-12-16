@@ -1,10 +1,6 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import {
-  AuthShell,
-  inputClass,
-  labelClass,
-  submitButtonClass,
-} from './AuthShell';
+import { Button } from '../../components/ui/button';
+import { AuthShell, inputClass, labelClass } from './AuthShell';
 
 type ForgotPasswordProps = {
   name: string;
@@ -74,13 +70,15 @@ export default function ForgotPassword({
               </p>
             )}
 
-            <button
+            <Button
               type="submit"
               disabled={processing}
-              className={submitButtonClass}
+              variant="gradient"
+              size="authSubmit"
+              className="mt-4"
             >
               Send reset link
-            </button>
+            </Button>
           </div>
         )}
       </Form>

@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 
 import AppLayout from '../../layouts/AppLayout';
+import { Button } from '../../components/ui/button';
 import { formatBytes, formatDate } from '../../lib/format';
 
 type BucketRow = {
@@ -196,10 +197,12 @@ export default function Storage({
               <dt className="text-muted-foreground">Secret key</dt>
               <dd className="flex items-center gap-2 font-mono break-all text-foreground">
                 <span className="min-w-0 flex-1">{secret.secretKey}</span>
-                <button
+                <Button
                   type="button"
                   onClick={copySecret}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-foreground px-2 py-1 text-xs font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  variant="default"
+                  size="xs"
+                  className="inline-flex shrink-0 items-center gap-1"
                 >
                   {copied ? (
                     <Check className="size-3.5" />
@@ -207,7 +210,7 @@ export default function Storage({
                     <Copy className="size-3.5" />
                   )}
                   {copied ? 'Copied' : 'Copy'}
-                </button>
+                </Button>
               </dd>
               <dt className="text-muted-foreground">Endpoint</dt>
               <dd className="font-mono break-all text-foreground">
@@ -216,13 +219,15 @@ export default function Storage({
               <dt className="text-muted-foreground">Region</dt>
               <dd className="font-mono text-foreground">{secret.region}</dd>
             </dl>
-            <button
+            <Button
               type="button"
               onClick={() => setSecret(null)}
-              className="mt-4 rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              variant="default"
+              size="sm"
+              className="mt-4"
             >
               I saved it
-            </button>
+            </Button>
           </div>
         ) : credential ? (
           <div className="mt-3">
@@ -240,41 +245,47 @@ export default function Storage({
               Rotating immediately revokes the previous secret.
             </p>
             <div className="mt-4 flex gap-2">
-              <button
+              <Button
                 type="button"
                 disabled={busy}
                 onClick={rotate}
-                className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                variant="default"
+                size="sm"
+                className="inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <RefreshCw className="size-4" />
                 Rotate secret
-              </button>
+              </Button>
               {confirmRevoke ? (
                 <>
-                  <button
+                  <Button
                     type="button"
                     disabled={busy}
                     onClick={revoke}
-                    className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    variant="destructive"
+                    size="sm"
+                    className="disabled:opacity-50"
                   >
                     Confirm revoke
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => setConfirmRevoke(false)}
-                    className="rounded-md px-3 py-1.5 text-sm font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+                    variant="outline"
+                    size="sm"
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <button
+                <Button
                   type="button"
                   onClick={() => setConfirmRevoke(true)}
-                  className="rounded-md px-3 py-1.5 text-sm font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+                  variant="outline"
+                  size="sm"
                 >
                   Revoke key
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -284,15 +295,17 @@ export default function Storage({
               Generate a key pair to use this storage from S3 clients. The
               secret is shown once.
             </p>
-            <button
+            <Button
               type="button"
               disabled={busy}
               onClick={rotate}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              variant="default"
+              size="sm"
+              className="mt-4 inline-flex items-center gap-1.5 disabled:opacity-50"
             >
               <KeyRound className="size-4" />
               Generate access key
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -338,13 +351,15 @@ export default function Storage({
                 />
                 Public bucket
               </label>
-              <button
+              <Button
                 type="submit"
                 disabled={processing}
-                className="mt-6 h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                variant="default"
+                size="default"
+                className="mt-6 disabled:opacity-50"
               >
                 Create bucket
-              </button>
+              </Button>
             </div>
           )}
         </Form>
@@ -415,7 +430,7 @@ export default function Storage({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <button
+                        <Button
                           type="button"
                           onClick={() =>
                             router.post(
@@ -424,13 +439,14 @@ export default function Storage({
                               { preserveScroll: true },
                             )
                           }
-                          className="rounded-md px-2 py-1 text-xs font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+                          variant="outline"
+                          size="xs"
                         >
                           {bucket.public ? 'Make private' : 'Make public'}
-                        </button>
+                        </Button>
                         {deleting === bucket.id ? (
                           <>
-                            <button
+                            <Button
                               type="button"
                               onClick={() =>
                                 router.post(
@@ -438,27 +454,31 @@ export default function Storage({
                                   {},
                                 )
                               }
-                              className="rounded-md bg-red-600 px-2 py-1 text-xs font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              variant="destructive"
+                              size="xs"
                             >
                               Confirm delete
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
                               onClick={() => setDeleting(null)}
-                              className="rounded-md px-2 py-1 text-xs font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+                              variant="outline"
+                              size="xs"
                             >
                               Cancel
-                            </button>
+                            </Button>
                           </>
                         ) : (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => setDeleting(bucket.id)}
-                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-600 outline-none ring-1 ring-red-200 focus-visible:ring-2 focus-visible:ring-ring dark:text-red-400 dark:ring-red-900"
+                            variant="ghostDanger"
+                            size="xs"
+                            className="inline-flex items-center gap-1"
                           >
                             <Trash2 className="size-3.5" />
                             Delete
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </td>

@@ -3,19 +3,12 @@ import { Eye, EyeOff, Lock } from 'lucide-react';
 import { useState } from 'react';
 
 import { AppleIcon, GitHubLogo, GoogleIcon } from '../../components/BrandLogos';
-import {
-  AuthShell,
-  inputClass,
-  labelClass,
-  submitButtonClass,
-} from './AuthShell';
+import { Button } from '../../components/ui/button';
+import { AuthShell, inputClass, labelClass } from './AuthShell';
 
 type SignUpProps = {
   name: string;
 };
-
-const socialButtonClass =
-  'flex h-10 w-full items-center justify-center gap-2 rounded-[8px] bg-white px-4 text-sm font-medium text-[#171717] ring-1 ring-black/10 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:bg-[#0f0f0f] dark:text-[#f5f5f5] dark:ring-white/15 dark:hover:bg-neutral-800/60 dark:focus-visible:ring-[#005aeb]/70';
 
 export default function SignUp({ name }: SignUpProps) {
   const [showPassword, setShowPassword] = useState(false);
@@ -31,26 +24,32 @@ export default function SignUp({ name }: SignUpProps) {
 
       <div className="flex flex-col gap-2">
         <div className="flex w-full flex-row gap-2">
-          <button
+          <Button
             type="button"
             aria-label="Continue with Google"
-            className={`${socialButtonClass} flex-1`}
+            variant="social"
+            size="full"
+            className="flex-1"
           >
             <GoogleIcon />
             Google
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             aria-label="Continue with Apple"
-            className={`${socialButtonClass} flex-1`}
+            variant="social"
+            size="full"
+            className="flex-1"
           >
             <AppleIcon />
             Apple
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             aria-label="Continue with GitHub"
-            className={`${socialButtonClass} flex-1`}
+            variant="social"
+            size="full"
+            className="flex-1"
           >
             <GitHubLogo
               width="15"
@@ -59,12 +58,12 @@ export default function SignUp({ name }: SignUpProps) {
               focusable="false"
             />
             GitHub
-          </button>
+          </Button>
         </div>
-        <button type="button" className={socialButtonClass}>
+        <Button type="button" variant="social" size="full">
           <Lock className="size-[18px]" aria-hidden="true" />
           Continue with SSO
-        </button>
+        </Button>
       </div>
 
       <div className="my-5 flex items-center gap-4" aria-hidden="true">
@@ -172,13 +171,15 @@ export default function SignUp({ name }: SignUpProps) {
                 </p>
               )}
 
-              <button
+              <Button
                 type="submit"
                 disabled={processing}
-                className={submitButtonClass}
+                variant="gradient"
+                size="authSubmit"
+                className="mt-4"
               >
                 Sign up
-              </button>
+              </Button>
             </div>
           );
         }}

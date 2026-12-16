@@ -4,9 +4,6 @@ import type { ReactNode } from 'react';
 export const inputClass =
   'h-10 w-full rounded-[8px] bg-white px-4 text-sm text-[#171717] ring-1 ring-black/10 outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-[#056dff]/60 dark:bg-[#0f0f0f] dark:text-[#f5f5f5] dark:ring-white/15 dark:focus:ring-[#005aeb]/70';
 
-export const submitButtonClass =
-  'mt-4 flex h-10 w-full items-center justify-center rounded-[8px] bg-[linear-gradient(to_bottom,#2a83ff,#056dff)] px-4 text-sm font-medium text-white ring-1 ring-[#0458d6] outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-[#056dff]/60 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[linear-gradient(to_bottom,#2170ef,#005aeb)] dark:ring-[#004bb8] dark:focus-visible:ring-[#005aeb]/70';
-
 export const labelClass = 'mb-2 block text-sm font-medium select-none';
 
 export function AuthShell({

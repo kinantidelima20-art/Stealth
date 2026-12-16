@@ -1,12 +1,8 @@
 import { Form, Head } from '@inertiajs/react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import {
-  AuthShell,
-  inputClass,
-  labelClass,
-  submitButtonClass,
-} from './AuthShell';
+import { Button } from '../../components/ui/button';
+import { AuthShell, inputClass, labelClass } from './AuthShell';
 
 type ResetPasswordProps = {
   name: string;
@@ -130,13 +126,15 @@ export default function ResetPassword({
               </p>
             )}
 
-            <button
+            <Button
               type="submit"
               disabled={processing}
-              className={submitButtonClass}
+              variant="gradient"
+              size="authSubmit"
+              className="mt-4"
             >
               Reset password
-            </button>
+            </Button>
           </div>
         )}
       </Form>

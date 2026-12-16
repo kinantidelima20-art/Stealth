@@ -18,6 +18,7 @@ import {
 import { useRef, useState } from 'react';
 
 import AppLayout from '../../layouts/AppLayout';
+import { Button } from '../../components/ui/button';
 import { formatBytes, formatDate } from '../../lib/format';
 
 type Bucket = {
@@ -280,23 +281,27 @@ export default function StorageBucket({
           never overwritten.
         </p>
         <div className="mt-4 flex items-center justify-center gap-2">
-          <button
+          <Button
             type="button"
             disabled={uploading !== null}
             onClick={() => fileInput.current?.click()}
-            className="rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            variant="default"
+            size="sm"
+            className="disabled:opacity-50"
           >
             Choose files
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             disabled={uploading !== null}
             onClick={() => void createFolder()}
-            className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            variant="outline"
+            size="sm"
+            className="inline-flex items-center gap-1 disabled:opacity-50"
           >
             <Plus className="size-4" />
             New folder
-          </button>
+          </Button>
         </div>
         <input
           ref={fileInput}
@@ -324,13 +329,15 @@ export default function StorageBucket({
               />
               <input type="hidden" name="folder" value={folder} />
             </div>
-            <button
+            <Button
               type="submit"
               disabled={processing}
-              className="h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              variant="default"
+              size="default"
+              className="disabled:opacity-50"
             >
               Search
-            </button>
+            </Button>
             {query && (
               <Link
                 href={`${showPath}?folder=${encodeURIComponent(folder)}`}
@@ -415,47 +422,53 @@ export default function StorageBucket({
                     <td className="px-4 py-3">
                       {deleting === entry.path ? (
                         <span className="inline-flex items-center gap-2">
-                          <button
+                          <Button
                             type="button"
                             onClick={() => void remove(entry)}
-                            className="rounded-md bg-red-600 px-2 py-1 text-xs font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            variant="destructive"
+                            size="xs"
                           >
                             Confirm delete
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
                             onClick={() => setDeleting(null)}
-                            className="rounded-md px-2 py-1 text-xs font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+                            variant="outline"
+                            size="xs"
                           >
                             Cancel
-                          </button>
+                          </Button>
                         </span>
                       ) : (
                         <span className="inline-flex flex-wrap items-center gap-1">
                           {!entry.folder &&
                             imageExtensions.test(entry.name) && (
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => void showPreview(entry)}
                                 title="Preview"
-                                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+                                variant="outline"
+                                size="xs"
+                                className="inline-flex items-center gap-1"
                               >
                                 <Eye className="size-3.5" />
                                 Preview
-                              </button>
+                              </Button>
                             )}
                           {!entry.folder && (
                             <>
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => void open(entry)}
                                 title="Download"
-                                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+                                variant="outline"
+                                size="xs"
+                                className="inline-flex items-center gap-1"
                               >
                                 <Download className="size-3.5" />
                                 Download
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 onClick={() => void copyURL(entry)}
                                 title={
@@ -463,7 +476,9 @@ export default function StorageBucket({
                                     ? 'Copy public URL'
                                     : 'Copy temporary URL (expires in 15 minutes)'
                                 }
-                                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-foreground outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+                                variant="outline"
+                                size="xs"
+                                className="inline-flex items-center gap-1"
                               >
                                 {copied === entry.path ? (
                                   <Check className="size-3.5" />
@@ -471,10 +486,10 @@ export default function StorageBucket({
                                   <Copy className="size-3.5" />
                                 )}
                                 {copied === entry.path ? 'Copied' : 'Copy URL'}
-                              </button>
+                              </Button>
                             </>
                           )}
-                          <button
+                          <Button
                             type="button"
                             onClick={() => setDeleting(entry.path)}
                             title={
@@ -482,11 +497,13 @@ export default function StorageBucket({
                                 ? 'Delete folder and contents'
                                 : 'Delete file'
                             }
-                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-600 outline-none ring-1 ring-red-200 focus-visible:ring-2 focus-visible:ring-ring dark:text-red-400 dark:ring-red-900"
+                            variant="ghostDanger"
+                            size="xs"
+                            className="inline-flex items-center gap-1"
                           >
                             <Trash2 className="size-3.5" />
                             Delete
-                          </button>
+                          </Button>
                         </span>
                       )}
                     </td>
