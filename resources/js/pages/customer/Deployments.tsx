@@ -1,15 +1,5 @@
 import { Head } from '@inertiajs/react';
-import {
-  Check,
-  Copy,
-  Database,
-  Globe,
-  LoaderCircle,
-  Plus,
-  Rocket,
-  Server,
-  Trash2,
-} from 'lucide-react';
+import { Check, Copy, LoaderCircle, Plus, Rocket, Trash2 } from 'lucide-react';
 import {
   useRef,
   useState,
@@ -41,24 +31,24 @@ const KIND_META: Record<
   ServiceKind,
   {
     label: string;
-    icon: typeof Database;
+    logo: string;
     className: string;
   }
 > = {
   postgres: {
-    label: 'Postgres',
-    icon: Database,
-    className: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+    label: 'PostgreSQL',
+    logo: '/images/logos/postgresql.png',
+    className: 'bg-sky-500/10',
   },
   redis: {
     label: 'Redis',
-    icon: Server,
-    className: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
+    logo: '/images/logos/redis.svg',
+    className: 'bg-rose-500/10',
   },
   app: {
-    label: 'App',
-    icon: Globe,
-    className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    label: 'Laravel',
+    logo: '/images/logos/laravel.svg',
+    className: 'bg-orange-500/10',
   },
 };
 
@@ -277,14 +267,8 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
               ? 'Canvas is empty'
               : `${services.length} service${services.length === 1 ? '' : 's'}`}
           </span>
-          {(
-            [
-              ['postgres', 'Postgres'],
-              ['redis', 'Redis'],
-              ['app', 'App'],
-            ] as Array<[ServiceKind, string]>
-          ).map(([kind, label]) => {
-            const Icon = KIND_META[kind].icon;
+          {(['postgres', 'redis', 'app'] as ServiceKind[]).map((kind) => {
+            const meta = KIND_META[kind];
             return (
               <button
                 key={kind}
@@ -301,8 +285,12 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
                 ) : (
                   <Plus className="size-3.5" aria-hidden="true" />
                 )}
-                <Icon className="size-3.5" aria-hidden="true" />
-                {label}
+                <img
+                  src={meta.logo}
+                  alt=""
+                  className="size-3.5 object-contain"
+                />
+                {meta.label}
               </button>
             );
           })}
@@ -329,8 +317,8 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
                     Nothing on the canvas
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Add Postgres, Redis, or an App above to start building your
-                    stack.
+                    Add PostgreSQL, Redis, or a Laravel app above to start
+                    building your stack.
                   </p>
                 </div>
               </div>
@@ -338,7 +326,6 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
 
             {services.map((service) => {
               const meta = KIND_META[service.kind] ?? KIND_META.app;
-              const Icon = meta.icon;
               const deployed = service.status === 'deployed';
               return (
                 <div
@@ -363,7 +350,11 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
                         meta.className,
                       )}
                     >
-                      <Icon className="size-4" aria-hidden="true" />
+                      <img
+                        src={meta.logo}
+                        alt=""
+                        className="size-5 object-contain"
+                      />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-foreground">
