@@ -61,6 +61,30 @@ func TestGuestIntendedAdminPageIsNotHonouredForCustomerLogin(t *testing.T) {
 	}).AssertRedirect("/dashboard").AssertAuthenticatedAs(&user)
 }
 
+func TestGuestIntendedCustomerPageIsHonouredForCustomerLogin(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.Get("/storage").AssertRedirect("/login")
+
+	client.Post("/login", url.Values{
+		"email":    {user.Email},
+		"password": {"password"},
+	}).AssertRedirect("/storage").AssertAuthenticatedAs(&user)
+}
+
+func TestGuestIntendedCustomerPageIsNotHonouredForAdminLogin(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+
+	client.Get("/storage").AssertRedirect("/login")
+
+	client.Post("/login", url.Values{
+		"email":    {admin.Email},
+		"password": {"password"},
+	}).AssertRedirect("/admin").AssertAuthenticatedAs(&admin)
+}
+
 func TestGuestIsRedirectedFromCustomerPageToLogin(t *testing.T) {
 	client := tests.New(t)
 

@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"errors"
-	"net/url"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -12,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/middleware/access"
 	"app/models"
 )
 
@@ -69,7 +69,7 @@ func Store(r *web.Request) *web.Response {
 
 	_ = rate.Clear(r, key)
 
-	if intended, ok := r.Session().Pull[string]("url.intended"); ok && intendedAllowed(intended, user.IsAdmin()) {
+	if intended, ok := r.Session().Pull[string]("url.intended"); ok && access.AllowedPath(intended, user.IsAdmin()) {
 		return web.Redirect(intended)
 	}
 
@@ -84,29 +84,4 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.ClearHistory(r)
 
 	return web.Redirect("/")
-}
-
-// intendedAllowed reports whether a post-login redirect to a previously
-// intended URL stays inside the role's own area.
-func intendedAllowed(intended string, isAdmin bool) bool {
-	parsed, err := url.Parse(intended)
-	if err != nil {
-		return false
-	}
-
-	switch {
-	case parsed.Path == "/login" || parsed.Path == "/sign-up":
-		return false
-	case parsed.Path == "/admin" || strings.HasPrefix(parsed.Path, "/admin/"):
-		return isAdmin
-	case parsed.Path == "/dashboard" ||
-		parsed.Path == "/agent" ||
-		parsed.Path == "/storage" ||
-		strings.HasPrefix(parsed.Path, "/storage/") ||
-		parsed.Path == "/deployments" ||
-		strings.HasPrefix(parsed.Path, "/deployments/"):
-		return !isAdmin
-	}
-
-	return true
 }
