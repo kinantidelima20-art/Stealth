@@ -3,6 +3,7 @@ import {
   Activity,
   AppWindow,
   BookOpen,
+  Bot,
   ChevronsLeft,
   ChevronsRight,
   Database,
@@ -277,6 +278,7 @@ function SidebarContent({
               href: '/customer',
               exact: true,
             },
+            { label: 'AI Agent', icon: Bot, href: '/customer/agent' },
           ],
         },
         {

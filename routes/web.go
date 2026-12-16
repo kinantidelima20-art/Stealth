@@ -11,6 +11,7 @@ import (
 	"app/handlers/admin"
 	adminusers "app/handlers/admin/users"
 	"app/handlers/customer"
+	"app/handlers/customer/agent"
 	"app/handlers/customer/deployments"
 	"app/handlers/customer/storage"
 	"app/handlers/passwords"
@@ -41,6 +42,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/admin", admin.Show).Name("admin")
 		route.Get("/admin/users", adminusers.Show).Name("admin.users")
 		route.Get("/customer", customer.Show).Name("dashboard")
+		route.Get("/customer/agent", agent.Show).Name("customer.agent")
 		route.Get("/customer/storage", storage.Index).Name("customer.storage")
 		route.Get("/customer/deployments", deployments.Index).Name("customer.deployments")
 		route.Post("/customer/deployments/services", deployments.Store)
