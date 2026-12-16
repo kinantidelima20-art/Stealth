@@ -19,7 +19,7 @@ func TestSignedInCustomerIsRedirectedFromWelcomeToCustomerPage(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Get("/").AssertRedirect("/customer")
+	client.ActingAs(&user).Get("/").AssertRedirect("/dashboard")
 }
 
 func TestSignedInAdminIsRedirectedFromWelcomeToAdminPage(t *testing.T) {

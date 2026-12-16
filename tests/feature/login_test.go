@@ -22,9 +22,9 @@ func TestUsersCanLogIn(t *testing.T) {
 		"email":    {user.Email},
 		"password": {"password"},
 		"remember": {"true"},
-	}).AssertRedirect("/customer").AssertAuthenticatedAs(&user).AssertCookiePresent("remember_web")
+	}).AssertRedirect("/dashboard").AssertAuthenticatedAs(&user).AssertCookiePresent("remember_web")
 
-	client.Get("/login").AssertRedirect("/customer")
+	client.Get("/login").AssertRedirect("/dashboard")
 }
 
 func TestLoginFailsWithWrongPassword(t *testing.T) {

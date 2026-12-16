@@ -1,9 +1,11 @@
 @import 'tailwindcss';
 @import './fabric-theme.css';
 @import './cloud.css';
+@import '../js/components/arc/arc-tokens.css';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+@import '@fontsource-variable/inter';
 
 @custom-variant dark (&:is(.dark *));
 
