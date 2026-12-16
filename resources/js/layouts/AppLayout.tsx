@@ -285,7 +285,11 @@ function SidebarContent({
             { label: 'Applications', icon: AppWindow },
             { label: 'Databases', icon: Database },
             { label: 'Storage', icon: HardDrive, href: '/customer/storage' },
-            { label: 'Deployments', icon: Rocket },
+            {
+              label: 'Deployments',
+              icon: Rocket,
+              href: '/customer/deployments',
+            },
             { label: 'Domains', icon: Globe },
           ],
         },
