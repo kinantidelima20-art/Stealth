@@ -70,12 +70,14 @@ export default function Storage({
     setBusy(true);
     setFailure(null);
     try {
-      const data = await postJSON('/storage/credentials/rotate');
+      const data = (await postJSON(
+        '/storage/credentials/rotate',
+      )) as Partial<RevealedSecret>;
       setSecret({
-        accessKey: String(data.accessKey ?? ''),
-        secretKey: String(data.secretKey ?? ''),
-        endpoint: String(data.endpoint ?? endpoint),
-        region: String(data.region ?? region),
+        accessKey: data.accessKey ?? '',
+        secretKey: data.secretKey ?? '',
+        endpoint: data.endpoint ?? endpoint,
+        region: data.region ?? region,
       });
       setConfirmRevoke(false);
       router.reload();

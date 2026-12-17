@@ -223,13 +223,10 @@ export function ChatComposer({
   });
   const {
     approvalMode,
-    approvalChanged,
     planMode,
     message,
     selectedFolder,
-    connectedApps: connected,
     model,
-    modelChanged,
     recording,
     heard,
     trace,
