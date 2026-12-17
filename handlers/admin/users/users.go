@@ -3,7 +3,6 @@ package users
 import (
 	"time"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -11,6 +10,8 @@ import (
 	"app/models"
 	"app/services"
 )
+
+const pageSize = 25
 
 type userRow struct {
 	ID              int64      `json:"id"`
@@ -22,16 +23,22 @@ type userRow struct {
 	StorageBytes    int64      `json:"storage_bytes"`
 }
 
-func Show(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	if err := auth.Authorize(r, models.AdminArea()); err != nil {
-		return web.Redirect(user.HomePath())
-	}
+type pageInfo struct {
+	CurrentPage int    `json:"current_page"`
+	LastPage    int    `json:"last_page"`
+	Total       int    `json:"total"`
+	PrevPageURL string `json:"prev_page_url"`
+	NextPageURL string `json:"next_page_url"`
+}
 
-	list, err := model.Query[models.User]().OrderBy("id").Get(r)
+func Show(r *web.Request) *web.Response {
+	paginator, err := model.Query[models.User]().OrderBy("id").Paginate(r, r.Page(pageSize))
 	if err != nil {
 		return web.Fail(err)
 	}
+
+	list := paginator.Items()
+	usages := storageUsages(r, list)
 
 	rows := make([]userRow, 0, len(list))
 	for _, member := range list {
@@ -42,29 +49,55 @@ func Show(r *web.Request) *web.Response {
 			Role:            member.Role,
 			EmailVerifiedAt: member.EmailVerifiedAt,
 			CreatedAt:       member.CreatedAt,
-			StorageBytes:    storageUsage(r, member.ID),
+			StorageBytes:    usages[member.ID],
 		})
 	}
 
-	return inertia.Render("admin/Users", inertia.Props{"users": rows})
+	return inertia.Render("admin/Users", inertia.Props{
+		"users": rows,
+		"pagination": pageInfo{
+			CurrentPage: paginator.CurrentPage(),
+			LastPage:    paginator.LastPage(),
+			Total:       paginator.Total(),
+			PrevPageURL: paginator.PreviousPageURL(),
+			NextPageURL: paginator.NextPageURL(),
+		},
+	})
 }
 
-// storageUsage totals a user's stored bytes for the admin overview. It is
-// best effort: Garage being unreachable shows as zero rather than breaking
-// the user list.
-func storageUsage(r *web.Request, userID int64) int64 {
-	buckets, err := model.Query[models.StorageBucket]().WhereEq("user_id", userID).Get(r)
+// storageUsages totals each listed user's stored bytes with one bucket query
+// and one object-store usage call. It is best effort: Garage being unreachable
+// shows as zero rather than breaking the user list.
+func storageUsages(r *web.Request, list []models.User) map[int64]int64 {
+	totals := make(map[int64]int64, len(list))
+	if len(list) == 0 {
+		return totals
+	}
+
+	ids := make([]int64, len(list))
+	for i, member := range list {
+		ids[i] = member.ID
+	}
+
+	buckets, err := model.Query[models.StorageBucket]().WhereIn("user_id", ids).Get(r)
+	if err != nil || len(buckets) == 0 {
+		return totals
+	}
+
+	names := make([]string, len(buckets))
+	owners := make(map[string]int64, len(buckets))
+	for i, bucket := range buckets {
+		names[i] = bucket.Bucket
+		owners[bucket.Bucket] = bucket.UserID
+	}
+
+	usages, err := services.From(r).Storage.Usages(r, names)
 	if err != nil {
-		return 0
+		return totals
+	}
+	for bucket, usage := range usages {
+		totals[owners[bucket]] += usage
 	}
 
-	var total int64
-	for _, bucket := range buckets {
-		usage, err := services.From(r).Storage.Usage(r, bucket.Bucket)
-		if err == nil {
-			total += usage
-		}
-	}
-
-	return total
+	return totals
 }

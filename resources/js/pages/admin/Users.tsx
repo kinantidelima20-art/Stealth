@@ -1,8 +1,8 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { BadgeCheck, Users as UsersIcon } from 'lucide-react';
 
 import AppLayout from '../../layouts/AppLayout';
-import { formatBytes } from '../../lib/format';
+import { formatBytes, formatDate } from '../../lib/format';
 
 type UserRow = {
   id: number;
@@ -14,18 +14,22 @@ type UserRow = {
   storage_bytes: number;
 };
 
-type UsersProps = {
-  users: UserRow[];
+type Pagination = {
+  current_page: number;
+  last_page: number;
+  total: number;
+  prev_page_url: string;
+  next_page_url: string;
 };
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(
-    new Date(value),
-  );
-}
+type UsersProps = {
+  users: UserRow[];
+  pagination?: Pagination;
+};
 
-export default function Users({ users }: UsersProps) {
+export default function Users({ users, pagination }: UsersProps) {
   const list = users ?? [];
+  const page = pagination;
 
   return (
     <AppLayout>
@@ -38,8 +42,9 @@ export default function Users({ users }: UsersProps) {
           Users
         </h1>
         <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-          Everyone with an account on this platform. {list.length}{' '}
-          {list.length === 1 ? 'user' : 'users'} registered.
+          Everyone with an account on this platform.{' '}
+          {page?.total ?? list.length}{' '}
+          {(page?.total ?? list.length) === 1 ? 'user' : 'users'} registered.
         </p>
       </header>
 
@@ -131,6 +136,37 @@ export default function Users({ users }: UsersProps) {
             </table>
           </div>
         </section>
+      )}
+
+      {page && page.last_page > 1 && (
+        <nav
+          aria-label="Users pagination"
+          className="mt-4 flex items-center justify-between gap-4 text-sm"
+        >
+          {page.prev_page_url ? (
+            <Link
+              href={page.prev_page_url}
+              className="font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Previous
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">Previous</span>
+          )}
+          <span className="text-muted-foreground">
+            Page {page.current_page} of {page.last_page}
+          </span>
+          {page.next_page_url ? (
+            <Link
+              href={page.next_page_url}
+              className="font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Next
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">Next</span>
+          )}
+        </nav>
       )}
     </AppLayout>
   );

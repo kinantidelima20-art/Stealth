@@ -7,6 +7,7 @@ package objstore
 
 import (
 	"context"
+	"io"
 	"time"
 )
 
@@ -18,13 +19,6 @@ type Entry struct {
 	Size        int64      `json:"size"`
 	ContentType string     `json:"content_type,omitempty"`
 	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
-}
-
-// Signed is a presigned request a browser sends straight to Garage.
-type Signed struct {
-	URL     string            `json:"url"`
-	Method  string            `json:"method"`
-	Headers map[string]string `json:"headers"`
 }
 
 // Storage abstracts the Garage admin API and the S3 file operations.
@@ -48,19 +42,14 @@ type Storage interface {
 	List(ctx context.Context, bucket, dir string) ([]Entry, error)
 	Search(ctx context.Context, bucket, query string) ([]Entry, error)
 	Usage(ctx context.Context, bucket string) (int64, error)
+	Usages(ctx context.Context, buckets []string) (map[string]int64, error)
 	Exists(ctx context.Context, bucket, key string) (bool, error)
+	PutObject(ctx context.Context, bucket, key string, r io.Reader) error
 	DeleteObject(ctx context.Context, bucket, key string) error
 	DeletePrefix(ctx context.Context, bucket, prefix string) error
 
-	// UploadURL presigns a PUT of key straight to Garage.
-	UploadURL(ctx context.Context, bucket, key string) (Signed, error)
 	// DownloadURL presigns a GET of key straight from Garage.
 	DownloadURL(ctx context.Context, bucket, key string) (string, error)
 	// PublicURL returns the anonymous website URL of a public object.
 	PublicURL(ctx context.Context, bucket, key string) (string, error)
-
-	// PublicEndpoint is the S3 endpoint customers point their clients at.
-	PublicEndpoint() string
-	// Region is the S3 region customers configure.
-	Region() string
 }

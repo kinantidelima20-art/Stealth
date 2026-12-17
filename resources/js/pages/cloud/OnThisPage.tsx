@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { CLOUD_CONTENTS } from './sections';
+
 export function OnThisPage() {
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -43,7 +45,7 @@ export function OnThisPage() {
         indicator.style.height = `${link.offsetHeight}px`;
       }
     };
-    setActive('frameworks');
+    setActive(CLOUD_CONTENTS[0].id);
     const visible = new Set<string>();
     const io = new IntersectionObserver(
       (entries) => {
@@ -100,40 +102,23 @@ export function OnThisPage() {
           role="list"
           className="flex flex-col gap-4 [&:has(a:hover)_a:not(:hover):not([data-active])]:text-shade-light-9 dark:[&:has(a:hover)_a:not(:hover):not([data-active])]:text-shade-dark-9"
         >
-          <li>
-            <a
-              href="#frameworks"
-              aria-current="location"
-              data-active="true"
-              className="relative block text-sm/5 font-medium tracking-[-0.01em] after:absolute after:inset-x-0 after:-inset-y-2 transition-[color] duration-200 ease-out hover:duration-100 focus-visible:duration-100 motion-reduce:transition-none text-shade-light-12 dark:text-shade-dark-12 group/link"
-            >
-              {'Pick your framework'}
-            </a>
-          </li>
-          <li>
-            <a
-              href="#deploy"
-              className="relative block text-sm/5 font-medium tracking-[-0.01em] after:absolute after:inset-x-0 after:-inset-y-2 transition-[color] duration-200 ease-out hover:duration-100 focus-visible:duration-100 motion-reduce:transition-none text-shade-light-9 hover:text-shade-light-12 dark:text-shade-dark-9 dark:hover:text-shade-dark-12 group/link"
-            >
-              {'Deploy'}
-            </a>
-          </li>
-          <li>
-            <a
-              href="#run"
-              className="relative block text-sm/5 font-medium tracking-[-0.01em] after:absolute after:inset-x-0 after:-inset-y-2 transition-[color] duration-200 ease-out hover:duration-100 focus-visible:duration-100 motion-reduce:transition-none text-shade-light-9 hover:text-shade-light-12 dark:text-shade-dark-9 dark:hover:text-shade-dark-12 group/link"
-            >
-              {'Run'}
-            </a>
-          </li>
-          <li>
-            <a
-              href="#scale"
-              className="relative block text-sm/5 font-medium tracking-[-0.01em] after:absolute after:inset-x-0 after:-inset-y-2 transition-[color] duration-200 ease-out hover:duration-100 focus-visible:duration-100 motion-reduce:transition-none text-shade-light-9 hover:text-shade-light-12 dark:text-shade-dark-9 dark:hover:text-shade-dark-12 group/link"
-            >
-              {'Scale'}
-            </a>
-          </li>
+          {CLOUD_CONTENTS.map((section, index) => (
+            <li key={section.id}>
+              <a
+                href={section.href}
+                {...(index === 0
+                  ? { 'aria-current': 'location', 'data-active': 'true' }
+                  : {})}
+                className={`relative block text-sm/5 font-medium tracking-[-0.01em] after:absolute after:inset-x-0 after:-inset-y-2 transition-[color] duration-200 ease-out hover:duration-100 focus-visible:duration-100 motion-reduce:transition-none group/link ${
+                  index === 0
+                    ? 'text-shade-light-12 dark:text-shade-dark-12'
+                    : 'text-shade-light-9 hover:text-shade-light-12 dark:text-shade-dark-9 dark:hover:text-shade-dark-12'
+                }`}
+              >
+                {section.title}
+              </a>
+            </li>
+          ))}
         </ul>
       </nav>
     </div>

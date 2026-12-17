@@ -1,10 +1,17 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { Eye, EyeOff, Lock } from 'lucide-react';
+import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { AppleIcon, GitHubLogo, GoogleIcon } from '../../components/BrandLogos';
 import { Button } from '../../components/ui/button';
-import { AuthShell, inputClass, labelClass } from './AuthShell';
+import {
+  AuthHeading,
+  AuthShell,
+  LegalFooter,
+  PasswordField,
+  SocialLogin,
+  authLinkClass,
+  fieldClass,
+  labelClass,
+} from './AuthShell';
 
 type SignUpProps = {
   name: string;
@@ -14,65 +21,13 @@ export default function SignUp({ name }: SignUpProps) {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <AuthShell name={name} authLink={{ href: '/login', label: 'Log in' }}>
-      <Head title={`Sign up — ${name}`} />
-      <div className="mb-6">
-        <h1 className="text-center text-2xl font-semibold text-balance">
-          Sign up to {name}
-        </h1>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex w-full flex-row gap-2">
-          <Button
-            type="button"
-            aria-label="Continue with Google"
-            variant="social"
-            size="full"
-            className="flex-1"
-          >
-            <GoogleIcon />
-            Google
-          </Button>
-          <Button
-            type="button"
-            aria-label="Continue with Apple"
-            variant="social"
-            size="full"
-            className="flex-1"
-          >
-            <AppleIcon />
-            Apple
-          </Button>
-          <Button
-            type="button"
-            aria-label="Continue with GitHub"
-            variant="social"
-            size="full"
-            className="flex-1"
-          >
-            <GitHubLogo
-              width="15"
-              height="18"
-              aria-hidden="true"
-              focusable="false"
-            />
-            GitHub
-          </Button>
-        </div>
-        <Button type="button" variant="social" size="full">
-          <Lock className="size-[18px]" aria-hidden="true" />
-          Continue with SSO
-        </Button>
-      </div>
-
-      <div className="my-5 flex items-center gap-4" aria-hidden="true">
-        <div className="h-px flex-1 bg-[#e9e9e9] dark:bg-[#262626]" />
-        <span className="text-xs font-medium tracking-wider text-[#737373] uppercase dark:text-[#a1a1a1]">
-          or
-        </span>
-        <div className="h-px flex-1 bg-[#e9e9e9] dark:bg-[#262626]" />
-      </div>
+    <AuthShell
+      name={name}
+      title={`Sign up — ${name}`}
+      authLink={{ href: '/login', label: 'Log in' }}
+    >
+      <AuthHeading title={`Sign up to ${name}`} />
+      <SocialLogin />
 
       <Form
         action="/sign-up"
@@ -100,7 +55,7 @@ export default function SignUp({ name }: SignUpProps) {
                 autoCapitalize="words"
                 spellCheck={false}
                 aria-invalid={Boolean(errors.name)}
-                className={`${inputClass} ${errors.name ? 'ring-red-500 focus:ring-red-500 dark:ring-red-400' : ''}`}
+                className={fieldClass(errors.name)}
               />
 
               <label htmlFor="email" className={`${labelClass} mt-4`}>
@@ -114,36 +69,18 @@ export default function SignUp({ name }: SignUpProps) {
                 autoCapitalize="off"
                 spellCheck={false}
                 aria-invalid={Boolean(errors.email)}
-                className={`${inputClass} ${errors.email ? 'ring-red-500 focus:ring-red-500 dark:ring-red-400' : ''}`}
+                className={fieldClass(errors.email)}
               />
 
-              <label htmlFor="password" className={`${labelClass} mt-4`}>
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  aria-invalid={Boolean(errors.password)}
-                  className={`${inputClass} pr-11 ${errors.password ? 'ring-red-500 focus:ring-red-500 dark:ring-red-400' : ''}`}
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? 'Hide' : 'Show'}
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:focus-visible:ring-[#005aeb]/70"
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-5" aria-hidden="true" />
-                  ) : (
-                    <Eye className="size-5" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
+              <PasswordField
+                id="password"
+                name="password"
+                label="Password"
+                autoComplete="new-password"
+                error={errors.password}
+                visible={showPassword}
+                onToggle={() => setShowPassword((value) => !value)}
+              />
 
               <label
                 htmlFor="password_confirmation"
@@ -159,7 +96,7 @@ export default function SignUp({ name }: SignUpProps) {
                 autoCorrect="off"
                 spellCheck={false}
                 aria-invalid={Boolean(errors.password_confirmation)}
-                className={`${inputClass} ${errors.password_confirmation ? 'ring-red-500 focus:ring-red-500 dark:ring-red-400' : ''}`}
+                className={fieldClass(errors.password_confirmation)}
               />
 
               {error && (
@@ -189,38 +126,33 @@ export default function SignUp({ name }: SignUpProps) {
         <div className="flex flex-col items-center gap-1.5">
           <p className="text-sm text-[#737373] dark:text-[#a1a1a1]">
             Already have an account?{' '}
-            <Link
-              href="/login"
-              className="font-medium text-[#193cb8] outline-none hover:text-[#171717] focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:text-[#51a2ff] dark:hover:text-[#f5f5f5] dark:focus-visible:ring-[#005aeb]/70"
-            >
+            <Link href="/login" className={authLinkClass}>
               Log in
             </Link>
           </p>
         </div>
 
-        <div className="mx-auto mt-4 w-[90%] px-8 text-center sm:px-0">
-          <p className="text-sm leading-relaxed text-balance">
-            By continuing, I agree to the{' '}
-            <a
-              href="https://www.cloudflare.com/terms/"
-              target="_blank"
-              rel="noreferrer"
-              className="text-[#737373] underline decoration-[0.0625em] underline-offset-[0.15em] outline-none focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:text-[#a1a1a1]"
-            >
-              Terms of Service
-            </a>{' '}
-            and{' '}
-            <a
-              href="https://www.cloudflare.com/privacy-policy/"
-              target="_blank"
-              rel="noreferrer"
-              className="text-[#737373] underline decoration-[0.0625em] underline-offset-[0.15em] outline-none focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:text-[#a1a1a1]"
-            >
-              Privacy Policy
-            </a>
-            .
-          </p>
-        </div>
+        <LegalFooter>
+          By continuing, I agree to the{' '}
+          <a
+            href="https://www.cloudflare.com/terms/"
+            target="_blank"
+            rel="noreferrer"
+            className="text-[#737373] underline decoration-[0.0625em] underline-offset-[0.15em] outline-none focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:text-[#a1a1a1]"
+          >
+            Terms of Service
+          </a>{' '}
+          and{' '}
+          <a
+            href="https://www.cloudflare.com/privacy-policy/"
+            target="_blank"
+            rel="noreferrer"
+            className="text-[#737373] underline decoration-[0.0625em] underline-offset-[0.15em] outline-none focus-visible:ring-2 focus-visible:ring-[#056dff]/60 dark:text-[#a1a1a1]"
+          >
+            Privacy Policy
+          </a>
+          .
+        </LegalFooter>
       </div>
     </AuthShell>
   );

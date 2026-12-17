@@ -20,6 +20,7 @@ import { useRef, useState } from 'react';
 import AppLayout from '../../layouts/AppLayout';
 import { Button } from '../../components/ui/button';
 import { formatBytes, formatDate } from '../../lib/format';
+import { postJSON } from '../../lib/utils';
 
 type Bucket = {
   id: number;
@@ -50,25 +51,6 @@ type StorageBucketProps = {
 
 const imageExtensions = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 
-async function postJSON(url: string, body: unknown) {
-  const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
-  if (!response.ok) {
-    throw new Error(
-      typeof data.error === 'string' ? data.error : 'Request failed.',
-    );
-  }
-  return data;
-}
-
 export default function StorageBucket({
   bucket,
   entries,
@@ -93,22 +75,25 @@ export default function StorageBucket({
 
   async function uploadOne(file: File, targetFolder: string, name: string) {
     setUploading(name);
-    const presigned = await postJSON(`${showPath}/uploads`, {
-      folder: targetFolder,
-      name,
-      size: file.size,
+    const body = new FormData();
+    body.append('folder', targetFolder);
+    body.append('file', file, name);
+    const response = await fetch(`${showPath}/uploads`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      body,
     });
-    const headers = (presigned.headers ?? {}) as Record<string, string>;
-    const uploadURL = typeof presigned.url === 'string' ? presigned.url : '';
-    const method =
-      typeof presigned.method === 'string' ? presigned.method : 'PUT';
-    const response = await fetch(uploadURL, {
-      method,
-      headers,
-      body: file,
-    });
+    const data = (await response.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
     if (!response.ok) {
-      throw new Error(`Upload of ${name} failed (${response.status}).`);
+      throw new Error(
+        typeof data.error === 'string'
+          ? data.error
+          : `Upload of ${name} failed (${response.status}).`,
+      );
     }
   }
 
@@ -280,7 +265,7 @@ export default function StorageBucket({
           {uploading ? `Uploading ${uploading}…` : 'Drop files here to upload'}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Files go straight to storage, up to 512 MB each. Existing names are
+          Files upload through the app, up to 512 MB each. Existing names are
           never overwritten.
         </p>
         <div className="mt-4 flex items-center justify-center gap-2">

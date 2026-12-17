@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -53,4 +54,31 @@ func TestAnExpiredResetLinkShowsTheForgotPasswordPage(t *testing.T) {
 
 	client.Get("/reset-password/invalid-token?email=" + url.QueryEscape(user.Email)).
 		AssertOK().AssertInertia("auth/ForgotPassword")
+}
+
+func TestForgotPasswordThrottlesPerEmail(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	for range 3 {
+		client.From("/forgot-password").Post("/forgot-password", url.Values{"email": {user.Email}}).
+			AssertRedirectBack()
+	}
+
+	client.From("/forgot-password").Post("/forgot-password", url.Values{"email": {user.Email}}).
+		AssertRedirectBackWithErrors("email")
+}
+
+func TestForgotPasswordThrottlesPerAddress(t *testing.T) {
+	client := tests.New(t)
+
+	for i := range 5 {
+		client.From("/forgot-password").Post("/forgot-password", url.Values{
+			"email": {fmt.Sprintf("user%d@example.com", i)},
+		}).AssertRedirectBack()
+	}
+
+	client.From("/forgot-password").Post("/forgot-password", url.Values{
+		"email": {"blocked@example.com"},
+	}).AssertRedirectBackWithErrors("email")
 }

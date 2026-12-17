@@ -223,8 +223,8 @@
   --font-mono--font-feature-settings: 'ss01' 1, 'ss02' 1, 'ss03' 1;
   --font-geist-mono: 'Geist Mono', monospace;
   --font-instrument-sans:
-    'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
-    'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    'InterVariable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   --font-instrument-sans--font-feature-settings: 'ss02' 1, 'ss09' 1;
   --font-app-sans:
     'InterVariable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',

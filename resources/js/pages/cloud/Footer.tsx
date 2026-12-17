@@ -9,24 +9,24 @@ const FIRST_COLUMNS: FooterColumn[] = [
   {
     title: 'Platform',
     links: [
-      { href: '/cloud/network', label: 'Network' },
-      { href: '/cloud/app-resources', label: 'App resources' },
+      { href: '#scale', label: 'Network' },
+      { href: '#deploy', label: 'App resources' },
       {
-        href: '/cloud/managed-databases-and-cache',
+        href: '#run',
         label: 'Databases and cache',
       },
-      { href: '/cloud/preview-environments', label: 'Preview environments' },
-      { href: '/cloud/monitoring', label: 'Monitoring' },
+      { href: '#run', label: 'Preview environments' },
+      { href: '#run', label: 'Monitoring' },
     ],
   },
   {
     title: 'Scale',
     links: [
-      { href: '/cloud/autoscaling', label: 'Autoscaling' },
-      { href: '/cloud/scale-to-zero', label: 'Scale to zero' },
-      { href: '/cloud/managed-queues', label: 'Managed queues' },
-      { href: '/cloud/private-cloud', label: 'Private Cloud' },
-      { href: '/cloud/enterprise', label: 'Enterprise' },
+      { href: '#scale', label: 'Autoscaling' },
+      { href: '#scale', label: 'Scale to zero' },
+      { href: '#scale', label: 'Managed queues' },
+      { href: '#private-cloud', label: 'Private Cloud' },
+      { href: '#private-cloud', label: 'Enterprise' },
     ],
   },
   {
@@ -34,19 +34,17 @@ const FIRST_COLUMNS: FooterColumn[] = [
     links: [
       { href: 'https://laravel.com/cloud/docs', label: 'Documentation' },
       { href: 'https://laravel.com/cloud/docs/changelog', label: 'Changelog' },
-      { href: '/cloud/deploy-a-laravel-app', label: 'Deploy a Stealth app' },
-      { href: '/cloud/cloud-writer-program', label: 'Writer program' },
-      { href: '/cloud/contact', label: 'Contact sales' },
+      { href: '#get-started', label: 'Deploy a Stealth app' },
+      { href: '#get-started', label: 'Contact sales' },
     ],
   },
   {
     title: 'Resources',
     links: [
-      { href: '/cloud/pricing', label: 'Pricing' },
-      { href: '/cloud/comparisons', label: 'Compare Stealth Cloud' },
-      { href: '/cloud/migrations', label: 'Migration guides' },
-      { href: '/cloud/customer-stories', label: 'Customer stories' },
-      { href: '/cloud/events', label: 'Events' },
+      { href: '#pricing', label: 'Pricing' },
+      { href: '#pricing', label: 'Compare Stealth Cloud' },
+      { href: '#deploy', label: 'Migration guides' },
+      { href: '#customers', label: 'Customer stories' },
     ],
   },
 ];
@@ -55,7 +53,7 @@ const SECOND_COLUMNS: FooterColumn[] = [
   {
     title: 'Products',
     links: [
-      { href: '/cloud', label: 'Cloud' },
+      { href: '/', label: 'Cloud' },
       { href: 'https://forge.laravel.com', label: 'Forge' },
       { href: 'https://nightwatch.laravel.com', label: 'Nightwatch' },
     ],
@@ -63,20 +61,10 @@ const SECOND_COLUMNS: FooterColumn[] = [
   {
     title: 'Frameworks',
     links: [
-      { href: '/rust', label: 'Stealth Rust' },
-      { href: '/go', label: 'Stealth Go' },
-      { href: '/php', label: 'Stealth PHP' },
-      { href: '/inertia', label: 'Inertia' },
-    ],
-  },
-  {
-    title: 'Company',
-    links: [
-      { href: '/blog', label: 'Blog' },
-      { href: '/community', label: 'Community' },
-      { href: '/partners', label: 'Partners' },
-      { href: '/team#positions', label: 'Careers' },
-      { href: '/team', label: 'About us' },
+      { href: '#frameworks', label: 'Stealth Rust' },
+      { href: '#frameworks', label: 'Stealth Go' },
+      { href: '#frameworks', label: 'Stealth PHP' },
+      { href: '#frameworks', label: 'Inertia' },
     ],
   },
 ];
@@ -124,7 +112,7 @@ export function Footer() {
                     </p>
                     <ul role="list" className="flex flex-col">
                       {col.links.map((link) => (
-                        <li key={link.href}>
+                        <li key={link.label}>
                           <a
                             className="flex min-h-8 w-fit items-center text-sm font-medium tracking-[-0.01em] text-shade-light-11 hover:text-shade-light-12 dark:text-shade-dark-11 dark:hover:text-shade-dark-12"
                             href={link.href}
@@ -152,7 +140,7 @@ export function Footer() {
                     </p>
                     <ul role="list" className="flex flex-col">
                       {col.links.map((link) => (
-                        <li key={link.href}>
+                        <li key={link.label}>
                           <a
                             className="flex min-h-8 w-fit items-center text-sm font-medium tracking-[-0.01em] text-shade-light-11 hover:text-shade-light-12 dark:text-shade-dark-11 dark:hover:text-shade-dark-12"
                             href={link.href}
@@ -178,10 +166,10 @@ export function Footer() {
           </p>
           <div className="px-(--laravel-content-padding) lg:px-(--minimal-gutter) xl:[--minimal-gutter:2.5rem]">
             <div className="flex flex-col gap-4 sm:flex-row sm:justify-between">
-              <div className="flex gap-6">
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
                 <a
                   className="hit-area-1 hover:text-shade-light-12 dark:hover:text-shade-dark-12"
-                  href="/cloud/legal/terms"
+                  href="https://laravel.com/cloud/legal/terms"
                 >
                   {'Legal'}
                 </a>
@@ -204,7 +192,7 @@ export function Footer() {
                   {'Report abuse'}
                 </a>
                 <a
-                  href="/cdn-cgi/l/email-protection#d3b0bfbca6b793bfb2a1b2a5b6bffdb0bcbe"
+                  href="https://laravel.com/contact"
                   className="hit-area-1 hover:text-shade-light-12 dark:hover:text-shade-dark-12"
                 >
                   {'Support'}

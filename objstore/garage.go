@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"iter"
 	"net/http"
 	"net/url"
@@ -21,9 +20,9 @@ import (
 	"go.laravel.com/storage"
 )
 
-// signedLifetime bounds presigned browser URLs. Fifteen minutes is long
-// enough for a slow upload to start and finish, short enough that a copied
-// link stops working soon after the page that issued it is gone.
+// signedLifetime bounds presigned download URLs. Fifteen minutes is long
+// enough for a browser to start a download, short enough that a copied link
+// stops working soon after the page that issued it is gone.
 const signedLifetime = 15 * time.Minute
 
 // Config wires the Garage client to one deployment.
@@ -61,10 +60,6 @@ type Garage struct {
 func NewGarage(cfg Config) *Garage {
 	return &Garage{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second}}
 }
-
-func (g *Garage) PublicEndpoint() string { return g.cfg.PublicEndpoint }
-
-func (g *Garage) Region() string { return g.cfg.Region }
 
 // ensureAppKey imports the application key pair from the environment into
 // Garage. Importing is what makes the key stable across restarts: Garage
@@ -177,8 +172,15 @@ func (g *Garage) CreateBucket(ctx context.Context, bucket string, public bool) (
 		return "", fmt.Errorf("objstore: create bucket %s: %w", bucket, err)
 	}
 
+	cleanup := func(cause error) (string, error) {
+		if deleteErr := g.admin(ctx, http.MethodPost, "/v2/DeleteBucket?id="+url.QueryEscape(created.ID), nil, nil); deleteErr != nil {
+			return "", errors.Join(cause, fmt.Errorf("objstore: roll back bucket %s: %w", bucket, deleteErr))
+		}
+		return "", cause
+	}
+
 	if err := g.AllowKey(ctx, created.ID, g.cfg.AppAccessKey, true, true, true); err != nil {
-		return "", err
+		return cleanup(err)
 	}
 
 	cors := map[string]any{
@@ -191,12 +193,12 @@ func (g *Garage) CreateBucket(ctx context.Context, bucket string, public bool) (
 		}},
 	}
 	if err := g.admin(ctx, http.MethodPost, "/v2/UpdateBucket?id="+url.QueryEscape(created.ID), cors, nil); err != nil {
-		return "", fmt.Errorf("objstore: set bucket CORS %s: %w", bucket, err)
+		return cleanup(fmt.Errorf("objstore: set bucket CORS %s: %w", bucket, err))
 	}
 
 	if public {
 		if err := g.SetPublic(ctx, created.ID, true); err != nil {
-			return "", err
+			return cleanup(err)
 		}
 	}
 
@@ -278,36 +280,40 @@ func (g *Garage) AllowKey(ctx context.Context, bucketID, accessKey string, read,
 }
 
 func (g *Garage) List(ctx context.Context, bucket, dir string) ([]Entry, error) {
-	disk, err := g.internalDisk(ctx, bucket)
-	if err != nil {
+	if err := g.ensureAppKey(ctx); err != nil {
 		return nil, err
 	}
 
+	prefix := ""
+	if dir != "" {
+		prefix = dir + "/"
+	}
+	query := url.Values{"prefix": {prefix}, "delimiter": {"/"}}
 	entries := []Entry{}
-
-	dirs, err := collect(disk.Directories(ctx, dir))
-	if err != nil {
-		return nil, fmt.Errorf("objstore: list directories: %w", err)
-	}
-	for _, d := range dirs {
-		clean := strings.TrimSuffix(d, "/")
-		entries = append(entries, Entry{Name: path.Base(clean), Path: clean, Folder: true})
-	}
-
-	files, err := collect(disk.Files(ctx, dir))
-	if err != nil {
-		return nil, fmt.Errorf("objstore: list files: %w", err)
-	}
-	for _, file := range files {
-		if path.Base(file) == ".keep" {
-			// Placeholder objects that make empty folders exist in S3.
-			continue
-		}
-		entry, err := g.entry(ctx, disk, file)
+	for {
+		page, err := g.listPage(ctx, bucket, query)
 		if err != nil {
 			return nil, err
 		}
-		entries = append(entries, entry)
+		for _, common := range page.CommonPrefixes {
+			clean := strings.TrimSuffix(common.Prefix, "/")
+			entries = append(entries, Entry{Name: path.Base(clean), Path: clean, Folder: true})
+		}
+		for _, object := range page.Contents {
+			if strings.HasSuffix(object.Key, "/") || path.Base(object.Key) == ".keep" {
+				continue
+			}
+			entries = append(entries, Entry{
+				Name:      path.Base(object.Key),
+				Path:      object.Key,
+				Size:      object.Size,
+				UpdatedAt: parseS3Time(object.LastModified),
+			})
+		}
+		if !page.IsTruncated || page.NextContinuationToken == "" {
+			break
+		}
+		query.Set("continuation-token", page.NextContinuationToken)
 	}
 
 	sortEntries(entries)
@@ -316,30 +322,38 @@ func (g *Garage) List(ctx context.Context, bucket, dir string) ([]Entry, error) 
 }
 
 func (g *Garage) Search(ctx context.Context, bucket, query string) ([]Entry, error) {
-	disk, err := g.internalDisk(ctx, bucket)
-	if err != nil {
+	if err := g.ensureAppKey(ctx); err != nil {
 		return nil, err
-	}
-
-	keys, err := collect(disk.AllFiles(ctx, ""))
-	if err != nil {
-		return nil, fmt.Errorf("objstore: search bucket: %w", err)
 	}
 
 	needle := strings.ToLower(query)
 	entries := []Entry{}
-	for _, key := range keys {
-		if path.Base(key) == ".keep" || !strings.Contains(strings.ToLower(key), needle) {
-			continue
-		}
-		entry, err := g.entry(ctx, disk, key)
+	params := url.Values{"prefix": {""}}
+	for {
+		page, err := g.listPage(ctx, bucket, params)
 		if err != nil {
 			return nil, err
 		}
-		entries = append(entries, entry)
-		if len(entries) >= 200 {
+		for _, object := range page.Contents {
+			if strings.HasSuffix(object.Key, "/") || path.Base(object.Key) == ".keep" ||
+				!strings.Contains(strings.ToLower(object.Key), needle) {
+				continue
+			}
+			entries = append(entries, Entry{
+				Name:      path.Base(object.Key),
+				Path:      object.Key,
+				Size:      object.Size,
+				UpdatedAt: parseS3Time(object.LastModified),
+			})
+			if len(entries) >= 200 {
+				sortEntries(entries)
+				return entries, nil
+			}
+		}
+		if !page.IsTruncated || page.NextContinuationToken == "" {
 			break
 		}
+		params.Set("continuation-token", page.NextContinuationToken)
 	}
 
 	sortEntries(entries)
@@ -347,45 +361,60 @@ func (g *Garage) Search(ctx context.Context, bucket, query string) ([]Entry, err
 	return entries, nil
 }
 
-func (g *Garage) entry(ctx context.Context, disk *storage.Disk, key string) (Entry, error) {
-	meta, err := disk.Stat(ctx, key)
-	if err != nil {
-		return Entry{}, fmt.Errorf("objstore: stat %s: %w", key, err)
-	}
-
-	entry := Entry{Name: path.Base(key), Path: key, Size: meta.Size, ContentType: meta.ContentType}
-	if !meta.LastModified.IsZero() {
-		modified := meta.LastModified
-		entry.UpdatedAt = &modified
-	}
-
-	return entry, nil
-}
-
 func (g *Garage) Usage(ctx context.Context, bucket string) (int64, error) {
-	disk, err := g.internalDisk(ctx, bucket)
-	if err != nil {
+	if err := g.ensureAppKey(ctx); err != nil {
 		return 0, err
 	}
 
-	keys, err := collect(disk.AllFiles(ctx, ""))
-	if err != nil {
+	var info struct {
+		Bytes int64 `json:"bytes"`
+	}
+	if err := g.admin(ctx, http.MethodGet, "/v2/GetBucketInfo?globalAlias="+url.QueryEscape(bucket), nil, &info); err != nil {
 		return 0, fmt.Errorf("objstore: usage of %s: %w", bucket, err)
 	}
 
-	var total int64
-	for _, key := range keys {
-		meta, err := disk.Stat(ctx, key)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
+	return info.Bytes, nil
+}
+
+func (g *Garage) Usages(ctx context.Context, buckets []string) (map[string]int64, error) {
+	result := make(map[string]int64, len(buckets))
+	if len(buckets) == 0 {
+		return result, nil
+	}
+	if len(buckets) == 1 {
+		usage, err := g.Usage(ctx, buckets[0])
 		if err != nil {
-			return 0, fmt.Errorf("objstore: stat %s for usage: %w", key, err)
+			return nil, err
 		}
-		total += meta.Size
+		result[buckets[0]] = usage
+		return result, nil
+	}
+	if err := g.ensureAppKey(ctx); err != nil {
+		return nil, err
 	}
 
-	return total, nil
+	var infos []struct {
+		GlobalAliases []string `json:"globalAliases"`
+		Bytes         int64    `json:"bytes"`
+	}
+	if err := g.admin(ctx, http.MethodGet, "/v2/ListBucketsInfo", nil, &infos); err != nil {
+		return nil, fmt.Errorf("objstore: list bucket usage: %w", err)
+	}
+	byAlias := make(map[string]int64, len(infos))
+	for _, info := range infos {
+		for _, alias := range info.GlobalAliases {
+			byAlias[alias] = info.Bytes
+		}
+	}
+	for _, bucket := range buckets {
+		usage, ok := byAlias[bucket]
+		if !ok {
+			return nil, fmt.Errorf("objstore: usage of %s: bucket not found", bucket)
+		}
+		result[bucket] = usage
+	}
+
+	return result, nil
 }
 
 func (g *Garage) Exists(ctx context.Context, bucket, key string) (bool, error) {
@@ -400,6 +429,18 @@ func (g *Garage) Exists(ctx context.Context, bucket, key string) (bool, error) {
 	}
 
 	return exists, nil
+}
+
+func (g *Garage) PutObject(ctx context.Context, bucket, key string, r io.Reader) error {
+	disk, err := g.internalDisk(ctx, bucket)
+	if err != nil {
+		return err
+	}
+	if err := disk.WriteStream(ctx, key, r); err != nil {
+		return fmt.Errorf("objstore: put %s/%s: %w", bucket, key, err)
+	}
+
+	return nil
 }
 
 func (g *Garage) DeleteObject(ctx context.Context, bucket, key string) error {
@@ -436,27 +477,6 @@ func (g *Garage) DeletePrefix(ctx context.Context, bucket, prefix string) error 
 	}
 
 	return nil
-}
-
-func (g *Garage) UploadURL(ctx context.Context, bucket, key string) (Signed, error) {
-	disk, err := g.publicDisk(ctx, bucket)
-	if err != nil {
-		return Signed{}, err
-	}
-
-	signed, err := disk.TemporaryUploadURL(ctx, key, signedLifetime)
-	if err != nil {
-		return Signed{}, fmt.Errorf("objstore: presign upload %s: %w", key, err)
-	}
-
-	headers := map[string]string{}
-	for name, values := range signed.Header {
-		if len(values) > 0 {
-			headers[name] = values[0]
-		}
-	}
-
-	return Signed{URL: signed.URL, Method: signed.Method, Headers: headers}, nil
 }
 
 func (g *Garage) DownloadURL(ctx context.Context, bucket, key string) (string, error) {

@@ -432,7 +432,7 @@ export function Hero() {
             </a>
             <a
               className="minimal-button group relative inline-flex shrink-0 items-center justify-center gap-2 text-sm/none font-medium tracking-[-0.01em] whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 h-10 px-5 border border-shade-light-6 bg-shade-light-1 text-shade-light-12 hover:bg-shade-light-2 focus-visible:bg-shade-light-2 active:bg-shade-light-3 dark:border-shade-dark-4 dark:bg-shade-dark-1 dark:text-shade-dark-12 dark:hover:bg-shade-dark-3 dark:focus-visible:bg-shade-dark-3 dark:active:bg-shade-dark-4 rounded-xs max-sm:h-12 max-sm:w-full"
-              href="/cloud/contact"
+              href="#get-started"
             >
               {'Contact sales'}
             </a>
@@ -942,7 +942,7 @@ export function Hero() {
           </li>
           <li className="h-21 lg:h-24 max-sm:border-r-0">
             <a
-              href="/cloud/customer-stories/how-sportmonks-handles-600m-api-requests-a-week-on-laravel-cloud"
+              href="#customers"
               aria-label="Sportmonks customer story"
               className="group/logo relative flex size-full items-center justify-center px-4 sm:px-6 lg:px-8"
             >
