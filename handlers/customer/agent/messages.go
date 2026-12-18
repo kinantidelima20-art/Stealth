@@ -1,9 +1,11 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"go.laravel.com/db"
@@ -15,7 +17,16 @@ import (
 	aiservice "app/services/ai"
 )
 
-const maxMessageRunes = 20000
+const (
+	maxMessageRunes        = 20000
+	messageStatusStreaming = "streaming"
+	messageStatusDone      = "done"
+	messageStatusError     = "error"
+	streamFlushInterval    = 150 * time.Millisecond
+	streamPollInterval     = 100 * time.Millisecond
+	streamStaleAfter       = 5 * time.Minute
+	streamInterruptedText  = "The response was interrupted."
+)
 
 type messageInput struct {
 	ThreadID int64  `json:"thread_id"`
@@ -62,6 +73,9 @@ func SendMessage(r *web.Request) *web.Response {
 				return respond.JSONError("Chat not found.", http.StatusNotFound)
 			}
 			return web.Fail(err)
+		}
+		if failure := ensureThreadIdle(r, thread.ID); failure != nil {
+			return failure
 		}
 		thread.ModelID = target.Model.ID
 		if strings.TrimSpace(thread.Title) == "" || thread.Title == "New chat" {
@@ -112,6 +126,9 @@ func RegenerateMessage(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	thread, failure := loadOwnedThread(r, user.ID)
 	if failure != nil {
+		return failure
+	}
+	if failure := ensureThreadIdle(r, thread.ID); failure != nil {
 		return failure
 	}
 	input, err := r.JSON[regenerateInput]()
@@ -183,6 +200,9 @@ func EditMessage(r *web.Request) *web.Response {
 	}
 	if message.Role != "user" {
 		return respond.JSONError("Only your own messages can be edited.", http.StatusUnprocessableEntity)
+	}
+	if failure := ensureThreadIdle(r, thread.ID); failure != nil {
+		return failure
 	}
 
 	target, failure := resolveThreadTarget(r, input.ModelID, thread.ModelID, input.Thinking)
@@ -284,47 +304,70 @@ func loadHistory(r *web.Request, threadID int64) ([]aiservice.ChatMessage, error
 func streamAssistant(r *web.Request, thread models.AIThread, target aiservice.ChatTarget, history []aiservice.ChatMessage, userMessage *messageRow) *web.Response {
 	threadID := thread.ID
 	threadRowValue := threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
+	assistant := models.AIMessage{
+		ThreadID:  threadID,
+		Role:      "assistant",
+		Status:    messageStatusStreaming,
+		ModelName: target.Model.ModelID,
+	}
+	if err := model.Create(r, &assistant); err != nil {
+		return web.Fail(err)
+	}
+	// Keep generating even if the browser refreshes or closes the stream.
+	dbCtx := context.WithoutCancel(r)
 
 	return web.StreamEvents(func(send func(web.Event) error) error {
 		sendEvent := func(name string, data any) error {
 			return send(web.Event{Name: name, Data: data})
 		}
 
-		raw, thinking, usage, err := aiservice.StreamChat(r, target, history, func(delta string) error {
-			return sendEvent("token", map[string]string{"text": delta})
-		}, func(delta string) error {
-			return sendEvent("thinking", map[string]string{"text": delta})
-		})
+		startPayload := map[string]any{
+			"thread":  threadRowValue,
+			"message": messagePayload(assistant, nil),
+		}
+		if userMessage != nil {
+			startPayload["user_message"] = *userMessage
+		}
+		_ = sendEvent("start", startPayload)
+
+		var rawContent, thinking strings.Builder
+		lastFlush := time.Time{}
+		persistPartial := func() {
+			assistant.Content = rawContent.String()
+			assistant.RawContent = assistant.Content
+			assistant.Thinking = thinking.String()
+			_ = model.Save(dbCtx, &assistant)
+		}
+		flush := func() {
+			if !lastFlush.IsZero() && time.Since(lastFlush) < streamFlushInterval {
+				return
+			}
+			lastFlush = time.Now()
+			persistPartial()
+		}
+
+		raw, returnedThinking, usage, err := aiservice.StreamChat(dbCtx, target, history,
+			func(delta string) error {
+				rawContent.WriteString(delta)
+				_ = sendEvent("token", map[string]string{"text": delta})
+				flush()
+				return nil
+			},
+			func(delta string) error {
+				thinking.WriteString(delta)
+				_ = sendEvent("thinking", map[string]string{"text": delta})
+				flush()
+				return nil
+			},
+		)
 		if err != nil {
-			payload := map[string]any{
-				"message": err.Error(),
-				"thread":  threadRowValue,
-			}
-			if userMessage != nil {
-				payload["user_message"] = *userMessage
-			}
-			return sendEvent("error", payload)
+			return failAssistant(dbCtx, sendEvent, &assistant, threadRowValue, userMessage, rawContent.String(), thinking.String(), err)
 		}
 
 		display, artifacts := aiservice.ParseArtifacts(raw)
 		if display == "" {
 			display = raw
 		}
-		assistant := models.AIMessage{
-			ThreadID:         threadID,
-			Role:             "assistant",
-			Content:          display,
-			RawContent:       raw,
-			Thinking:         thinking,
-			ModelName:        target.Model.ModelID,
-			PromptTokens:     usage.PromptTokens,
-			CompletionTokens: usage.CompletionTokens,
-			TotalTokens:      usage.TotalTokens,
-		}
-		if err := model.Create(r, &assistant); err != nil {
-			return err
-		}
-
 		artifactRows := make([]artifactRow, 0, len(artifacts))
 		for _, artifact := range artifacts {
 			saved := models.AIArtifact{
@@ -334,8 +377,8 @@ func streamAssistant(r *web.Request, thread models.AIThread, target aiservice.Ch
 				Title:     artifact.Title,
 				Content:   artifact.Content,
 			}
-			if err := model.Create(r, &saved); err != nil {
-				return err
+			if err := model.Create(dbCtx, &saved); err != nil {
+				return failAssistant(dbCtx, sendEvent, &assistant, threadRowValue, userMessage, raw, returnedThinking, errors.New("Could not save the response."))
 			}
 			artifactRows = append(artifactRows, artifactRow{
 				ID:        saved.ID,
@@ -347,9 +390,21 @@ func streamAssistant(r *web.Request, thread models.AIThread, target aiservice.Ch
 			})
 		}
 
-		if storedThread, err := model.Find[models.AIThread](r, threadID); err == nil {
+		assistant.Content = display
+		assistant.RawContent = raw
+		assistant.Thinking = returnedThinking
+		assistant.Status = messageStatusDone
+		assistant.ErrorMessage = ""
+		assistant.PromptTokens = usage.PromptTokens
+		assistant.CompletionTokens = usage.CompletionTokens
+		assistant.TotalTokens = usage.TotalTokens
+		if err := model.Save(dbCtx, &assistant); err != nil {
+			return err
+		}
+
+		if storedThread, err := model.Find[models.AIThread](dbCtx, threadID); err == nil {
 			storedThread.ModelID = target.Model.ID
-			if err := model.Save(r, &storedThread); err == nil {
+			if err := model.Save(dbCtx, &storedThread); err == nil {
 				threadRowValue.Title = storedThread.Title
 				threadRowValue.ModelID = storedThread.ModelID
 				threadRowValue.UpdatedAt = storedThread.UpdatedAt
@@ -357,23 +412,240 @@ func streamAssistant(r *web.Request, thread models.AIThread, target aiservice.Ch
 		}
 
 		payload := map[string]any{
-			"thread": threadRowValue,
-			"message": messageRow{
-				ID:        assistant.ID,
-				Role:      assistant.Role,
-				Content:   assistant.Content,
-				Thinking:  assistant.Thinking,
-				ModelName: assistant.ModelName,
-				CreatedAt: assistant.CreatedAt,
-				Artifacts: artifactRows,
-			},
+			"thread":  threadRowValue,
+			"message": messagePayload(assistant, artifactRows),
 		}
 		if userMessage != nil {
 			payload["user_message"] = *userMessage
 		}
-
-		return sendEvent("done", payload)
+		_ = sendEvent("done", payload)
+		return nil
 	})
+}
+
+func StreamThread(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	thread, failure := loadOwnedThread(r, user.ID)
+	if failure != nil {
+		return failure
+	}
+	active, err := streamingAssistant(r, thread.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if active == nil {
+		return web.NoContent()
+	}
+	assistant := *active
+	threadRowValue := threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
+
+	return web.StreamEvents(func(send func(web.Event) error) error {
+		sendEvent := func(name string, data any) error {
+			return send(web.Event{Name: name, Data: data})
+		}
+		if err := sendEvent("snapshot", map[string]any{
+			"thread":  threadRowValue,
+			"message": messagePayload(assistant, nil),
+		}); err != nil {
+			return nil
+		}
+
+		lastContent := assistant.Content
+		lastThinking := assistant.Thinking
+		for {
+			if r.Context().Err() != nil {
+				return nil
+			}
+			current, err := model.Find[models.AIMessage](r, assistant.ID)
+			if err != nil {
+				if db.IsNotFound(err) {
+					_ = sendEvent("error", map[string]any{
+						"message": streamInterruptedText,
+						"thread":  threadRowValue,
+					})
+					return nil
+				}
+				if r.Context().Err() != nil {
+					return nil
+				}
+				return err
+			}
+			if current.Status == messageStatusStreaming && time.Since(current.UpdatedAt) > streamStaleAfter {
+				current.Status = messageStatusError
+				current.ErrorMessage = streamInterruptedText
+				if err := model.Save(r, &current); err != nil {
+					return err
+				}
+			}
+			if current.Content != lastContent || current.Thinking != lastThinking {
+				contentGrew := strings.HasPrefix(current.Content, lastContent)
+				thinkingGrew := strings.HasPrefix(current.Thinking, lastThinking)
+				if contentGrew && thinkingGrew {
+					if current.Content != lastContent {
+						if err := sendEvent("token", map[string]string{"text": current.Content[len(lastContent):]}); err != nil {
+							return nil
+						}
+					}
+					if current.Thinking != lastThinking {
+						if err := sendEvent("thinking", map[string]string{"text": current.Thinking[len(lastThinking):]}); err != nil {
+							return nil
+						}
+					}
+				} else if err := sendEvent("snapshot", map[string]any{
+					"message": messagePayload(current, nil),
+				}); err != nil {
+					return nil
+				}
+				lastContent = current.Content
+				lastThinking = current.Thinking
+			}
+
+			switch current.Status {
+			case messageStatusDone:
+				artifacts, err := artifactsForMessage(r, current.ID)
+				if err != nil {
+					return err
+				}
+				if storedThread, err := model.Find[models.AIThread](r, thread.ID); err == nil {
+					threadRowValue = threadRow{ID: storedThread.ID, Title: storedThread.Title, ModelID: storedThread.ModelID, UpdatedAt: storedThread.UpdatedAt}
+				}
+				_ = sendEvent("done", map[string]any{
+					"thread":  threadRowValue,
+					"message": messagePayload(current, artifacts),
+				})
+				return nil
+			case messageStatusError:
+				_ = sendEvent("error", map[string]any{
+					"message":   current.ErrorMessage,
+					"thread":    threadRowValue,
+					"assistant": messagePayload(current, nil),
+				})
+				return nil
+			}
+
+			timer := time.NewTimer(streamPollInterval)
+			select {
+			case <-r.Context().Done():
+				timer.Stop()
+				return nil
+			case <-timer.C:
+			}
+		}
+	})
+}
+
+func ensureThreadIdle(r *web.Request, threadID int64) *web.Response {
+	active, err := streamingAssistant(r, threadID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if active == nil {
+		return nil
+	}
+	if time.Since(active.UpdatedAt) > streamStaleAfter {
+		active.Status = messageStatusError
+		active.ErrorMessage = streamInterruptedText
+		if err := model.Save(r, active); err != nil {
+			return web.Fail(err)
+		}
+		return nil
+	}
+	return respond.JSONError("A response is still being generated. Wait for it to finish.", http.StatusConflict)
+}
+
+func streamingAssistant(ctx context.Context, threadID int64) (*models.AIMessage, error) {
+	message, err := model.Query[models.AIMessage]().
+		WhereEq("thread_id", threadID).
+		WhereEq("role", "assistant").
+		WhereEq("status", messageStatusStreaming).
+		OrderByDesc("id").
+		First(ctx)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &message, nil
+}
+
+func artifactsForMessage(ctx context.Context, messageID int64) ([]artifactRow, error) {
+	saved, err := model.Query[models.AIArtifact]().
+		WhereEq("message_id", messageID).
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]artifactRow, 0, len(saved))
+	for _, artifact := range saved {
+		rows = append(rows, artifactRow{
+			ID:        artifact.ID,
+			MessageID: artifact.MessageID,
+			Kind:      artifact.Kind,
+			Title:     artifact.Title,
+			Content:   artifact.Content,
+			CreatedAt: artifact.CreatedAt,
+		})
+	}
+	return rows, nil
+}
+
+func failAssistant(
+	ctx context.Context,
+	sendEvent func(string, any) error,
+	assistant *models.AIMessage,
+	thread threadRow,
+	userMessage *messageRow,
+	raw, thinking string,
+	cause error,
+) error {
+	if raw == "" && thinking == "" {
+		_ = model.Delete(ctx, assistant)
+		payload := map[string]any{
+			"message": cause.Error(),
+			"thread":  thread,
+		}
+		if userMessage != nil {
+			payload["user_message"] = *userMessage
+		}
+		_ = sendEvent("error", payload)
+		return nil
+	}
+
+	assistant.Content = raw
+	assistant.RawContent = raw
+	assistant.Thinking = thinking
+	assistant.Status = messageStatusError
+	assistant.ErrorMessage = cause.Error()
+	_ = model.Save(ctx, assistant)
+	payload := map[string]any{
+		"message":   cause.Error(),
+		"thread":    thread,
+		"assistant": messagePayload(*assistant, nil),
+	}
+	if userMessage != nil {
+		payload["user_message"] = *userMessage
+	}
+	_ = sendEvent("error", payload)
+	return nil
+}
+
+func messagePayload(message models.AIMessage, artifacts []artifactRow) messageRow {
+	if artifacts == nil {
+		artifacts = []artifactRow{}
+	}
+	return messageRow{
+		ID:           message.ID,
+		Role:         message.Role,
+		Content:      message.Content,
+		Thinking:     message.Thinking,
+		Status:       message.Status,
+		ErrorMessage: message.ErrorMessage,
+		ModelName:    message.ModelName,
+		CreatedAt:    message.CreatedAt,
+		Artifacts:    artifacts,
+	}
 }
 
 func threadTitle(content string) string {

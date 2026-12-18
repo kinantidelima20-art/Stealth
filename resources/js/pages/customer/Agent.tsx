@@ -71,6 +71,8 @@ type MessageRow = {
   role: string;
   content: string;
   thinking?: string;
+  status?: string;
+  error_message?: string;
   model_name: string;
   created_at: string;
   artifacts: ArtifactRow[];
@@ -194,7 +196,26 @@ export default function Agent({
     setCurrentThread(activeThread);
     setMessages(initialMessages);
     setArtifact(latestArtifact(initialMessages));
-    setNotice(null);
+    const last = initialMessages[initialMessages.length - 1];
+    const failedNotice =
+      last?.role === 'assistant' &&
+      last.status === 'error' &&
+      last.error_message
+        ? last.error_message
+        : null;
+    setNotice(failedNotice ? { tone: 'error', text: failedNotice } : null);
+    if (
+      activeThread &&
+      last?.role === 'assistant' &&
+      last.status === 'streaming'
+    ) {
+      setStreaming(true);
+      void runStream(
+        `/agent/threads/${activeThread.id}/stream`,
+        undefined,
+        last.id,
+      );
+    }
   }, [threads, activeThread, initialMessages]);
 
   useEffect(
@@ -294,19 +315,31 @@ export default function Agent({
     streamAbortRef.current = controller;
     const active = () =>
       !controller.signal.aborted && streamAbortRef.current === controller;
+    const isGet = body === undefined;
     let started = false;
     let failed = false;
     let finished = false;
+    let currentAssistantId = assistantId;
+
+    const normalizeMessage = (message: MessageRow): MessageRow => ({
+      ...message,
+      artifacts: message.artifacts ?? [],
+    });
+
+    const replaceAssistant = (message: MessageRow) => {
+      const previousId = currentAssistantId;
+      const next = normalizeMessage(message);
+      setMessages((current) =>
+        current.map((item) => (item.id === previousId ? next : item)),
+      );
+      currentAssistantId = next.id;
+    };
 
     const applySavedUser = (savedUser: MessageRow) => {
-      const savedUserRow = {
-        ...savedUser,
-        artifacts: savedUser.artifacts ?? [],
-      };
+      const savedUserRow = normalizeMessage(savedUser);
+      const targetId = userTempId ?? savedUser.id;
       setMessages((current) =>
-        current.map((item) =>
-          item.id === (userTempId ?? savedUser.id) ? savedUserRow : item,
-        ),
+        current.map((item) => (item.id === targetId ? savedUserRow : item)),
       );
     };
 
@@ -321,17 +354,21 @@ export default function Agent({
 
     try {
       const response = await fetch(url, {
-        method: 'POST',
+        method: isGet ? 'GET' : 'POST',
         credentials: 'same-origin',
         headers: {
           Accept: 'text/event-stream',
-          'Content-Type': 'application/json',
+          ...(isGet ? {} : { 'Content-Type': 'application/json' }),
         },
-        body: JSON.stringify(body),
+        body: isGet ? undefined : JSON.stringify(body),
         signal: controller.signal,
       });
 
       if (!active()) return;
+      if (response.status === 204) {
+        router.reload();
+        return;
+      }
       if (!response.ok) {
         const data = (await response.json().catch(() => ({}))) as {
           error?: string;
@@ -345,13 +382,29 @@ export default function Agent({
 
       await readEventStream(response.body, (event, data) => {
         if (!active() || finished) return;
+        if (event === 'start' || event === 'snapshot') {
+          try {
+            const payload = JSON.parse(data) as {
+              thread?: ThreadRow;
+              message?: MessageRow;
+              user_message?: MessageRow;
+            };
+            if (payload.user_message) applySavedUser(payload.user_message);
+            if (payload.thread) applySavedThread(payload.thread);
+            if (payload.message) replaceAssistant(payload.message);
+          } catch {
+            // Ignore a malformed start event and keep the stream alive.
+          }
+          return;
+        }
         if (event === 'token') {
           try {
             const payload = JSON.parse(data) as { text?: string };
             if (payload.text) {
+              const targetId = currentAssistantId;
               setMessages((current) =>
                 current.map((item) =>
-                  item.id === assistantId
+                  item.id === targetId
                     ? { ...item, content: item.content + payload.text }
                     : item,
                 ),
@@ -366,9 +419,10 @@ export default function Agent({
           try {
             const payload = JSON.parse(data) as { text?: string };
             if (payload.text) {
+              const targetId = currentAssistantId;
               setMessages((current) =>
                 current.map((item) =>
-                  item.id === assistantId
+                  item.id === targetId
                     ? {
                         ...item,
                         thinking: (item.thinking ?? '') + payload.text,
@@ -389,6 +443,7 @@ export default function Agent({
             message?: string;
             thread?: ThreadRow;
             user_message?: MessageRow;
+            assistant?: MessageRow;
           } = {};
           try {
             payload = JSON.parse(data);
@@ -399,9 +454,14 @@ export default function Agent({
           setNotice({ tone: 'error', text });
           if (payload.user_message) applySavedUser(payload.user_message);
           if (payload.thread) applySavedThread(payload.thread);
-          setMessages((current) =>
-            current.filter((item) => item.id !== assistantId),
-          );
+          if (payload.assistant) {
+            replaceAssistant(payload.assistant);
+          } else {
+            const targetId = currentAssistantId;
+            setMessages((current) =>
+              current.filter((item) => item.id !== targetId),
+            );
+          }
           return;
         }
         if (event === 'done') {
@@ -414,15 +474,8 @@ export default function Agent({
             };
             if (payload.user_message) applySavedUser(payload.user_message);
             if (payload.message) {
-              const finalMessage = {
-                ...payload.message,
-                artifacts: payload.message.artifacts ?? [],
-              };
-              setMessages((current) =>
-                current.map((item) =>
-                  item.id === assistantId ? finalMessage : item,
-                ),
-              );
+              const finalMessage = normalizeMessage(payload.message);
+              replaceAssistant(finalMessage);
               if (finalMessage.artifacts.length > 0) {
                 setArtifact(
                   finalMessage.artifacts[finalMessage.artifacts.length - 1],
@@ -450,12 +503,15 @@ export default function Agent({
         tone: 'error',
         text: error instanceof Error ? error.message : 'Request failed.',
       });
+      const targetId = currentAssistantId;
       setMessages((current) =>
-        current.filter((item) =>
-          item.id === assistantId || (!started && item.id === userTempId)
-            ? false
-            : true,
-        ),
+        current.filter((item) => {
+          if (!started && item.id === userTempId) return false;
+          if (item.id === targetId) {
+            return item.content !== '' || (item.thinking ?? '') !== '';
+          }
+          return true;
+        }),
       );
     } finally {
       if (streamAbortRef.current === controller) {
@@ -776,7 +832,9 @@ export default function Agent({
                       {messages.map((message, index) => {
                         const isUser = message.role === 'user';
                         const streamingNow =
-                          streaming && message.id < 0 && !isUser;
+                          streaming &&
+                          !isUser &&
+                          (message.id < 0 || message.status === 'streaming');
                         const pending = streamingNow && message.content === '';
                         const editing = editingId === message.id;
                         const isLast = index === messages.length - 1;

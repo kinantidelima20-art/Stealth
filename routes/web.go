@@ -68,6 +68,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/agent/messages", agent.SendMessage)
 			route.Post("/agent/messages/{id}/edit", agent.EditMessage)
 			route.Post("/agent/threads/{id}/regenerate", agent.RegenerateMessage)
+			route.Get("/agent/threads/{id}/stream", agent.StreamThread)
 			route.Post("/agent/threads/{id}/delete", agent.DestroyThread)
 			route.Get("/agent/artifacts/{id}/download", agent.DownloadArtifact)
 			route.Get("/storage", storage.Index).Name("storage")

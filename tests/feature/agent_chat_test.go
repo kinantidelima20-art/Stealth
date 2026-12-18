@@ -3,11 +3,14 @@ package feature_test
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
@@ -589,6 +592,212 @@ func TestAgentIsolatesThreadsAndArtifactsByUser(t *testing.T) {
 	}).AssertStatus(http.StatusNotFound)
 
 	ownerClient.AssertDatabaseCount("ai_messages", 1)
+}
+
+func TestAgentContinuesGeneratingAfterClientDisconnects(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	chunkSent := make(chan struct{})
+	release := make(chan struct{})
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher, _ := w.(http.Flusher)
+		_, _ = io.WriteString(w, sseEvent(map[string]any{
+			"choices": []map[string]any{{"delta": map[string]string{"content": "Hello "}}},
+		}))
+		flusher.Flush()
+		close(chunkSent)
+		<-release
+		_, _ = io.WriteString(w, sseEvent(map[string]any{
+			"choices": []map[string]any{{"delta": map[string]string{"content": "world"}}},
+		})+"data: [DONE]\n\n")
+		flusher.Flush()
+	}))
+	defer provider.Close()
+
+	providerID := createAIProvider(t, acting, models.AIProviderOpenAI, provider.URL, "", true)
+	modelID := createAIModel(t, acting, providerID, "gpt-4.1", "GPT 4.1", true, true)
+
+	cancelReady := make(chan context.CancelFunc, 1)
+	disconnectClient := acting.WithContext(func(ctx context.Context) context.Context {
+		requestCtx, cancel := context.WithCancel(ctx)
+		select {
+		case cancelReady <- cancel:
+		default:
+		}
+		return requestCtx
+	})
+
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		disconnectClient.PostJSON("/agent/messages", map[string]any{
+			"model_id": modelID,
+			"content":  "Say hello",
+		})
+	}()
+
+	cancel := <-cancelReady
+	<-chunkSent
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		assistant, err := model.Query[models.AIMessage]().WhereEq("role", "assistant").First(acting.Context())
+		if err == nil && assistant.Content == "Hello " {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("partial reply was not persisted before disconnect")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	close(release)
+	<-finished
+
+	assistant, err := model.Query[models.AIMessage]().WhereEq("role", "assistant").First(acting.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if assistant.Content != "Hello world" || assistant.Status != "done" {
+		t.Fatalf("expected generation to finish after disconnect, got %+v", assistant)
+	}
+}
+
+func TestAgentResumeStreamsInFlightReply(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+	writer := client.ActingAs(&user)
+
+	providerID := createAIProvider(t, acting, models.AIProviderOpenAI, "https://api.openai.test/v1", "sk-secret", true)
+	modelID := createAIModel(t, acting, providerID, "gpt-4.1", "GPT 4.1", true, true)
+	thread := models.AIThread{UserID: user.ID, Title: "Resume me", ModelID: modelID}
+	if err := model.Create(acting.Context(), &thread); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(acting.Context(), &models.AIMessage{ThreadID: thread.ID, Role: "user", Content: "Question", RawContent: "Question"}); err != nil {
+		t.Fatal(err)
+	}
+	assistant := models.AIMessage{
+		ThreadID:   thread.ID,
+		Role:       "assistant",
+		Content:    "Partial",
+		RawContent: "Partial",
+		Thinking:   "Plan",
+		Status:     "streaming",
+		ModelName:  "gpt-4.1",
+	}
+	if err := model.Create(acting.Context(), &assistant); err != nil {
+		t.Fatal(err)
+	}
+
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		time.Sleep(150 * time.Millisecond)
+		ctx := writer.Context()
+		current, err := model.Find[models.AIMessage](ctx, assistant.ID)
+		if err != nil {
+			t.Errorf("reload assistant: %v", err)
+			return
+		}
+		current.Content = "Partial answer"
+		current.RawContent = "Partial answer"
+		current.Thinking = "Plan more"
+		current.Status = "done"
+		current.ErrorMessage = ""
+		if err := model.Save(ctx, &current); err != nil {
+			t.Errorf("save assistant: %v", err)
+		}
+	}()
+
+	res := acting.Get("/agent/threads/" + itoa64(thread.ID) + "/stream")
+	<-finished
+	res.AssertOK()
+	if !strings.Contains(res.Body, "event: snapshot") || !strings.Contains(res.Body, "event: done") {
+		t.Fatalf("expected snapshot and done events, got %s", res.Body)
+	}
+	if !strings.Contains(res.Body, `"text":" answer"`) {
+		t.Fatalf("expected the resumed token delta, got %s", res.Body)
+	}
+	if !strings.Contains(res.Body, `"content":"Partial answer"`) {
+		t.Fatalf("expected the final message in the done event, got %s", res.Body)
+	}
+}
+
+func TestAgentResumeReturnsNoContentWithoutActiveReply(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	thread := models.AIThread{UserID: user.ID, Title: "Nothing active"}
+	if err := model.Create(acting.Context(), &thread); err != nil {
+		t.Fatal(err)
+	}
+
+	acting.Get("/agent/threads/" + itoa64(thread.ID) + "/stream").AssertStatus(http.StatusNoContent)
+}
+
+func TestAgentRejectsNewMessageWhileReplyIsStreaming(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	providerID := createAIProvider(t, acting, models.AIProviderOpenAI, "https://api.openai.test/v1", "sk-secret", true)
+	modelID := createAIModel(t, acting, providerID, "gpt-4.1", "GPT 4.1", true, true)
+	thread := models.AIThread{UserID: user.ID, Title: "Busy", ModelID: modelID}
+	if err := model.Create(acting.Context(), &thread); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(acting.Context(), &models.AIMessage{ThreadID: thread.ID, Role: "user", Content: "First", RawContent: "First"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(acting.Context(), &models.AIMessage{ThreadID: thread.ID, Role: "assistant", Status: "streaming", ModelName: "gpt-4.1"}); err != nil {
+		t.Fatal(err)
+	}
+
+	httpclienttest.New(acting).PreventStrayRequests()
+	acting.PostJSON("/agent/messages", map[string]any{
+		"thread_id": thread.ID,
+		"model_id":  modelID,
+		"content":   "Second",
+	}).AssertStatus(http.StatusConflict)
+	acting.AssertDatabaseCount("ai_messages", 2)
+}
+
+func TestAgentKeepsPartialReplyWhenProviderStreamFails(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	providerID := createAIProvider(t, acting, models.AIProviderAnthropic, "https://api.anthropic.test", "sk-ant-secret", true)
+	modelID := createAIModel(t, acting, providerID, "claude-sonnet-4-5", "Claude Sonnet", true, true)
+	body := anthropicEvent("content_block_delta", map[string]any{
+		"type":  "content_block_delta",
+		"delta": map[string]string{"type": "text_delta", "text": "Partial"},
+	}) + anthropicEvent("error", map[string]any{"type": "error"})
+	httpclienttest.New(acting).
+		PreventStrayRequests().
+		Respond("api.anthropic.test/v1/messages", httpclienttest.Text(body).WithHeader("Content-Type", "text/event-stream"))
+
+	res := acting.PostJSON("/agent/messages", map[string]any{
+		"model_id": modelID,
+		"content":  "Hello",
+	})
+	res.AssertOK()
+	if !strings.Contains(res.Body, "event: error") || !strings.Contains(res.Body, `"content":"Partial"`) {
+		t.Fatalf("expected a partial assistant in the error event, got %s", res.Body)
+	}
+
+	messages, err := model.Query[models.AIMessage]().WhereEq("role", "assistant").Get(acting.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(messages) != 1 || messages[0].Content != "Partial" || messages[0].Status != "error" || messages[0].ErrorMessage == "" {
+		t.Fatalf("expected a saved partial error message, got %+v", messages)
+	}
 }
 
 func TestAgentDownloadsHTMLAndDOCXArtifacts(t *testing.T) {

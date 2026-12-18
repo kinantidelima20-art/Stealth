@@ -14,4 +14,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000008_create_agent_tables", Run: createAgentTables},
 	{Name: "0001_01_01_000009_add_thinking_to_ai_messages", Run: addThinkingToAIMessages},
 	{Name: "0001_01_01_000010_add_thinking_to_ai_models", Run: addThinkingToAIModels},
+	{Name: "0001_01_01_000011_add_status_to_ai_messages", Run: addStatusToAIMessages},
 }

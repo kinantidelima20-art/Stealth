@@ -46,13 +46,15 @@ type artifactRow struct {
 }
 
 type messageRow struct {
-	ID        int64         `json:"id"`
-	Role      string        `json:"role"`
-	Content   string        `json:"content"`
-	Thinking  string        `json:"thinking"`
-	ModelName string        `json:"model_name"`
-	CreatedAt time.Time     `json:"created_at"`
-	Artifacts []artifactRow `json:"artifacts"`
+	ID           int64         `json:"id"`
+	Role         string        `json:"role"`
+	Content      string        `json:"content"`
+	Thinking     string        `json:"thinking"`
+	Status       string        `json:"status"`
+	ErrorMessage string        `json:"error_message"`
+	ModelName    string        `json:"model_name"`
+	CreatedAt    time.Time     `json:"created_at"`
+	Artifacts    []artifactRow `json:"artifacts"`
 }
 
 func Show(r *web.Request) *web.Response {
@@ -124,13 +126,15 @@ func Show(r *web.Request) *web.Response {
 				artifacts = []artifactRow{}
 			}
 			messages = append(messages, messageRow{
-				ID:        message.ID,
-				Role:      message.Role,
-				Content:   message.Content,
-				Thinking:  message.Thinking,
-				ModelName: message.ModelName,
-				CreatedAt: message.CreatedAt,
-				Artifacts: artifacts,
+				ID:           message.ID,
+				Role:         message.Role,
+				Content:      message.Content,
+				Thinking:     message.Thinking,
+				Status:       message.Status,
+				ErrorMessage: message.ErrorMessage,
+				ModelName:    message.ModelName,
+				CreatedAt:    message.CreatedAt,
+				Artifacts:    artifacts,
 			})
 		}
 	}
@@ -214,6 +218,9 @@ func DestroyThread(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	thread, failure := loadOwnedThread(r, user.ID)
 	if failure != nil {
+		return failure
+	}
+	if failure := ensureThreadIdle(r, thread.ID); failure != nil {
 		return failure
 	}
 

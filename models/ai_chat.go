@@ -23,6 +23,8 @@ type AIMessage struct {
 	Content          string    `json:"content"`
 	RawContent       string    `json:"raw_content"`
 	Thinking         string    `json:"thinking"`
+	Status           string    `json:"status" db:",default"`
+	ErrorMessage     string    `json:"error_message" db:",default"`
 	ModelName        string    `json:"model_name"`
 	PromptTokens     int       `json:"prompt_tokens"`
 	CompletionTokens int       `json:"completion_tokens"`
