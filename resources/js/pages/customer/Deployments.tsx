@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Check, Copy, LoaderCircle, Plus, Rocket, Trash2 } from 'lucide-react';
+import { LoaderCircle, Plus, Rocket, Trash2 } from 'lucide-react';
 import {
   useRef,
   useState,
@@ -7,11 +7,9 @@ import {
 } from 'react';
 
 import AppLayout from '../../layouts/AppLayout';
-import { Button } from '../../components/ui/button';
-import { cn } from '../../lib/utils';
+import { cn, postJSON } from '../../lib/utils';
 
 type ServiceKind = 'postgres' | 'redis' | 'app';
-type ServiceStatus = 'draft' | 'deployed';
 
 type DeploymentService = {
   id: number;
@@ -19,12 +17,18 @@ type DeploymentService = {
   kind: ServiceKind;
   x: number;
   y: number;
-  status: ServiceStatus;
-  connection: string;
+};
+
+type DeploymentLimits = {
+  maxServices: number;
+  minCoordinate: number;
+  maxCoordinate: number;
 };
 
 type DeploymentsProps = {
   services: DeploymentService[];
+  limits: DeploymentLimits;
+  kinds: ServiceKind[];
 };
 
 const KIND_META: Record<
@@ -52,31 +56,14 @@ const KIND_META: Record<
   },
 };
 
-async function postJSON(url: string, body?: unknown) {
-  const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
-  if (!response.ok) {
-    throw new Error(
-      typeof data.error === 'string' ? data.error : 'Request failed.',
-    );
-  }
-  return data;
-}
-
-export default function Deployments({ services: initial }: DeploymentsProps) {
+export default function Deployments({
+  services: initial,
+  limits,
+  kinds,
+}: DeploymentsProps) {
   const [services, setServices] = useState<DeploymentService[]>(initial ?? []);
   const [adding, setAdding] = useState<ServiceKind | null>(null);
-  const [deploying, setDeploying] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
-  const [copied, setCopied] = useState<number | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const dragRef = useRef<{
     id: number;
@@ -88,7 +75,6 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
     lastY: number;
   } | null>(null);
 
-  const hasDraft = services.some((service) => service.status === 'draft');
   const canvasWidth = Math.max(
     920,
     ...services.map((service) => service.x + 300),
@@ -115,27 +101,6 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
       setFailure(error instanceof Error ? error.message : 'Request failed.');
     } finally {
       setAdding(null);
-    }
-  }
-
-  async function deployAll() {
-    if (services.length === 0) return;
-    setDeploying(true);
-    setFailure(null);
-    try {
-      const data = await postJSON('/deployments/deploy');
-      const updated = (data.services ?? []) as DeploymentService[];
-      if (Array.isArray(updated) && updated.length > 0) {
-        setServices(updated);
-      } else {
-        setServices((current) =>
-          current.map((service) => ({ ...service, status: 'deployed' })),
-        );
-      }
-    } catch (error) {
-      setFailure(error instanceof Error ? error.message : 'Request failed.');
-    } finally {
-      setDeploying(false);
     }
   }
 
@@ -172,12 +137,18 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
     const drag = dragRef.current;
     if (!drag) return;
     const x = Math.max(
-      0,
-      Math.min(2000, Math.round(drag.originX + event.clientX - drag.startX)),
+      limits.minCoordinate,
+      Math.min(
+        limits.maxCoordinate,
+        Math.round(drag.originX + event.clientX - drag.startX),
+      ),
     );
     const y = Math.max(
-      0,
-      Math.min(2000, Math.round(drag.originY + event.clientY - drag.startY)),
+      limits.minCoordinate,
+      Math.min(
+        limits.maxCoordinate,
+        Math.round(drag.originY + event.clientY - drag.startY),
+      ),
     );
     drag.lastX = x;
     drag.lastY = y;
@@ -208,18 +179,6 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
     });
   }
 
-  async function copyConnection(service: DeploymentService) {
-    try {
-      await navigator.clipboard.writeText(service.connection);
-      setCopied(service.id);
-      window.setTimeout(() => {
-        setCopied((current) => (current === service.id ? null : current));
-      }, 1500);
-    } catch {
-      setFailure('Could not copy connection string.');
-    }
-  }
-
   return (
     <AppLayout>
       <Head title="Deployments" />
@@ -232,23 +191,10 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
             Deployments
           </h1>
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            Arrange services on the canvas, then deploy Postgres, Redis, and
-            apps together.
+            Arrange saved Postgres, Redis, and app services on the canvas.
+            Deployment provisioning is not available yet.
           </p>
         </header>
-        <Button
-          type="button"
-          onClick={deployAll}
-          disabled={deploying || services.length === 0}
-          className="self-start sm:self-auto"
-        >
-          {deploying ? (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Rocket className="size-4" aria-hidden="true" />
-          )}
-          {hasDraft ? 'Deploy' : 'Redeploy'}
-        </Button>
       </div>
 
       {failure && (
@@ -267,14 +213,16 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
               ? 'Canvas is empty'
               : `${services.length} service${services.length === 1 ? '' : 's'}`}
           </span>
-          {(['postgres', 'redis', 'app'] as ServiceKind[]).map((kind) => {
+          {kinds.map((kind) => {
             const meta = KIND_META[kind];
             return (
               <button
                 key={kind}
                 type="button"
                 onClick={() => addService(kind)}
-                disabled={adding !== null || services.length >= 12}
+                disabled={
+                  adding !== null || services.length >= limits.maxServices
+                }
                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
               >
                 {adding === kind ? (
@@ -326,7 +274,6 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
 
             {services.map((service) => {
               const meta = KIND_META[service.kind] ?? KIND_META.app;
-              const deployed = service.status === 'deployed';
               return (
                 <div
                   key={service.id}
@@ -364,49 +311,12 @@ export default function Deployments({ services: initial }: DeploymentsProps) {
                         {meta.label}
                       </span>
                     </span>
-                    <span
-                      className={cn(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium',
-                        deployed
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-muted text-muted-foreground',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'size-1.5 rounded-full',
-                          deployed ? 'bg-emerald-500' : 'bg-muted-foreground',
-                        )}
-                      />
-                      {deployed ? 'Live' : 'Draft'}
-                    </span>
                   </div>
 
                   <div className="space-y-3 p-3.5">
-                    {deployed ? (
-                      <div className="flex items-center gap-2 rounded-md border border-border bg-muted/50 py-1.5 pr-1 pl-2.5">
-                        <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
-                          {service.connection}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => copyConnection(service)}
-                          aria-label="Copy connection string"
-                          className="grid size-7 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {copied === service.id ? (
-                            <Check className="size-3.5" aria-hidden="true" />
-                          ) : (
-                            <Copy className="size-3.5" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">
-                        Not deployed yet. Click Deploy to bring this service
-                        online.
-                      </p>
-                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Saved on your canvas. Provisioning is not available yet.
+                    </p>
 
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-[10px] tracking-wide text-muted-foreground/70 uppercase">

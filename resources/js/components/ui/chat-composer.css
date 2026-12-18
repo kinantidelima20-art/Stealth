@@ -467,6 +467,27 @@
 .ui-ccc__row--folder {
   flex: 0 1 auto;
 }
+.ui-ccc__row--thinking {
+  flex: 0 1 auto;
+}
+.ui-ccc__thinking-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.ui-ccc__thinking-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.ui-ccc__row--thinking .ui-ccc__chevron {
+  width: 12px;
+  height: 12px;
+}
+.ui-ccc__row--thinking[aria-expanded='true'] .ui-ccc__chevron svg {
+  transform: rotate(180deg);
+}
 .ui-ccc__row-label {
   min-width: 0;
   overflow: hidden;

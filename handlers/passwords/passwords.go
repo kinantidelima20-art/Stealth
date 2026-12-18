@@ -1,9 +1,12 @@
 package passwords
 
 import (
+	"errors"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -40,6 +43,21 @@ func ShowForgotPassword(r *web.Request) *web.Response {
 func SendResetLink(r *web.Request) *web.Response {
 	form, err := r.Validate[ForgotPassword]()
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	if _, err := rate.Attempt(r, "password-reset-ip:"+r.IP(), rate.PerMinute(5)); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("email", "Too many password reset requests. Please try again later."))
+		}
+
+		return web.Fail(err)
+	}
+	if _, err := rate.Attempt(r, "password-reset-email:"+form.Email, rate.PerMinute(3)); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("email", "Too many password reset requests. Please try again later."))
+		}
+
 		return web.Fail(err)
 	}
 

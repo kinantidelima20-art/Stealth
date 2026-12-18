@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/admin"
+	adminai "app/handlers/admin/ai"
 	adminusers "app/handlers/admin/users"
 	"app/handlers/customer"
 	"app/handlers/customer/agent"
@@ -18,6 +20,8 @@ import (
 	"app/handlers/sessions"
 	"app/handlers/signups"
 	"app/handlers/welcome"
+	"app/middleware/access"
+	"app/models"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -39,25 +43,48 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
-		route.Get("/admin", admin.Show).Name("admin")
-		route.Get("/admin/users", adminusers.Show).Name("admin.users")
-		route.Get("/dashboard", customer.Show).Name("dashboard")
-		route.Get("/agent", agent.Show).Name("agent")
-		route.Get("/storage", storage.Index).Name("storage")
-		route.Get("/deployments", deployments.Index).Name("deployments")
-		route.Post("/deployments/services", deployments.Store)
-		route.Post("/deployments/services/{id}/move", deployments.Move)
-		route.Post("/deployments/services/{id}/delete", deployments.Destroy)
-		route.Post("/deployments/deploy", deployments.Deploy)
-		route.Post("/storage/buckets", storage.StoreBucket)
-		route.Post("/storage/buckets/{bucket}/toggle-public", storage.TogglePublic)
-		route.Post("/storage/buckets/{bucket}/delete", storage.DestroyBucket)
-		route.Get("/storage/{bucket}", storage.Show).Name("storage.show")
-		route.Post("/storage/{bucket}/uploads", storage.UploadURL)
-		route.Post("/storage/{bucket}/downloads", storage.DownloadURL)
-		route.Post("/storage/{bucket}/delete-object", storage.DeleteObject)
-		route.Post("/storage/credentials/rotate", storage.RotateCredential)
-		route.Post("/storage/credentials/revoke", storage.RevokeCredential)
+
+		route.Middleware(access.Admin{}).Group(func(route *routing.Router) {
+			route.Get("/admin", admin.Show).Name("admin")
+			route.Get("/admin/users", adminusers.Show).Name("admin.users")
+			route.Get("/admin/ai", adminai.Show).Name("admin.ai")
+			route.Post("/admin/ai/providers", adminai.StoreProvider)
+			route.Post("/admin/ai/providers/{id}", adminai.UpdateProvider)
+			route.Post("/admin/ai/providers/{id}/toggle-active", adminai.ToggleProvider)
+			route.Post("/admin/ai/providers/{id}/test", adminai.TestProvider)
+			route.Post("/admin/ai/providers/{id}/refresh", adminai.RefreshProvider)
+			route.Post("/admin/ai/providers/{id}/delete", adminai.DestroyProvider)
+			route.Post("/admin/ai/models", adminai.StoreModel)
+			route.Post("/admin/ai/models/{id}/display-name", adminai.UpdateModelDisplayName)
+			route.Post("/admin/ai/models/{id}/thinking", adminai.UpdateModelThinking)
+			route.Post("/admin/ai/models/{id}/toggle-enabled", adminai.ToggleModel)
+			route.Post("/admin/ai/models/{id}/default", adminai.SetDefaultModel)
+			route.Post("/admin/ai/models/{id}/delete", adminai.DestroyModel)
+		})
+
+		route.Middleware(access.Customer{}).Group(func(route *routing.Router) {
+			route.Get("/dashboard", customer.Show).Name("dashboard")
+			route.Get("/agent", agent.Show).Name("agent")
+			route.Post("/agent/messages", agent.SendMessage)
+			route.Post("/agent/messages/{id}/edit", agent.EditMessage)
+			route.Post("/agent/threads/{id}/regenerate", agent.RegenerateMessage)
+			route.Post("/agent/threads/{id}/delete", agent.DestroyThread)
+			route.Get("/agent/artifacts/{id}/download", agent.DownloadArtifact)
+			route.Get("/storage", storage.Index).Name("storage")
+			route.Get("/deployments", deployments.Index).Name("deployments")
+			route.Post("/deployments/services", deployments.Store)
+			route.Post("/deployments/services/{id}/move", deployments.Move)
+			route.Post("/deployments/services/{id}/delete", deployments.Destroy)
+			route.Post("/storage/buckets", storage.StoreBucket)
+			route.Post("/storage/buckets/{bucket}/toggle-public", storage.TogglePublic)
+			route.Post("/storage/buckets/{bucket}/delete", storage.DestroyBucket)
+			route.Get("/storage/{bucket}", storage.Show).Name("storage.show")
+			route.Post("/storage/{bucket}/uploads", storage.Upload).Limits(web.Limits{Uploads: models.StorageMaxFileBytes + 1<<20}).Timeout(10 * time.Minute)
+			route.Post("/storage/{bucket}/downloads", storage.DownloadURL)
+			route.Post("/storage/{bucket}/delete-object", storage.DeleteObject)
+			route.Post("/storage/credentials/rotate", storage.RotateCredential)
+			route.Post("/storage/credentials/revoke", storage.RevokeCredential)
+		})
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

@@ -16,6 +16,11 @@ import { PrivateCloudSection } from './PrivateCloudSection';
 import { PricingSection } from './PricingSection';
 import { RunSection } from './RunSection';
 import { ScaleSection } from './ScaleSection';
+import {
+  CLOUD_CONTENTS,
+  CLOUD_SECTIONS,
+  type CloudSectionId,
+} from './sections';
 
 // Rendered in the server-side markup so the first paint already has the
 // content gutters; setting these on <body> after hydration caused a visible
@@ -31,6 +36,18 @@ const LAYOUT_CLASSES = [
   'lg:[--laravel-content-padding:4rem]',
   '[--minimal-gutter:2rem]',
 ] as const;
+
+const SECTION_COMPONENTS: Record<CloudSectionId, () => React.JSX.Element> = {
+  frameworks: FrameworksSection,
+  deploy: DeploySection,
+  run: RunSection,
+  scale: ScaleSection,
+  'private-cloud': PrivateCloudSection,
+  pricing: PricingSection,
+  customers: CustomersSection,
+  faq: FaqSection,
+  'get-started': GetStartedSection,
+};
 
 export default function CloudLanding() {
   const [showAnnouncement, setShowAnnouncement] = useState(true);
@@ -148,18 +165,26 @@ export default function CloudLanding() {
               <div className="border-t xl:grid border-rule xl:grid-cols-[213px_minmax(0,1fr)]">
                 <OnThisPage />
                 <main className="min-w-0 [&>section]:scroll-mt-[calc(4rem-1px)] [&>section:first-child]:border-t-0 xl:[--minimal-gutter:2.5rem]">
-                  <FrameworksSection />
-                  <DeploySection />
-                  <RunSection />
-                  <ScaleSection />
+                  {CLOUD_CONTENTS.map((section) => {
+                    const Section = SECTION_COMPONENTS[section.id];
+                    return <Section key={section.id} />;
+                  })}
                 </main>
               </div>
-              <PrivateCloudSection />
+              {CLOUD_SECTIONS.filter(
+                (section) => section.id === 'private-cloud',
+              ).map((section) => {
+                const Section = SECTION_COMPONENTS[section.id];
+                return <Section key={section.id} />;
+              })}
               <div className="[&>section]:scroll-mt-[calc(4rem-1px)]">
-                <PricingSection />
-                <CustomersSection />
-                <FaqSection />
-                <GetStartedSection />
+                {CLOUD_SECTIONS.filter(
+                  (section) =>
+                    !section.contents && section.id !== 'private-cloud',
+                ).map((section) => {
+                  const Section = SECTION_COMPONENTS[section.id];
+                  return <Section key={section.id} />;
+                })}
               </div>
             </div>
             <Footer />

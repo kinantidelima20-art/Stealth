@@ -1,4 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { cloudSection } from './sections';
+
+const section = cloudSection('faq');
 
 export function FaqSection() {
   const rootRef = useRef<HTMLElement>(null);
@@ -41,14 +44,14 @@ export function FaqSection() {
   return (
     <section
       ref={rootRef}
-      id="faq"
-      aria-labelledby="faq-title"
+      id={section.id}
+      aria-labelledby={`${section.id}-title`}
       className="flex flex-col border-t py-16 lg:py-20 gap-10 border-rule px-(--laravel-content-padding) lg:px-(--minimal-gutter)"
     >
       <div className="flex flex-col gap-6">
         <div className="flex max-w-[48rem] flex-col gap-2">
           <h2
-            id="faq-title"
+            id={`${section.id}-title`}
             className="text-2xl/[1.3] font-medium tracking-[-0.02em] text-pretty text-ink"
           >
             <span className="">
@@ -130,9 +133,9 @@ export function FaqSection() {
                     {'RDS'}
                   </a>
                   {', Aurora, DSQL, and ElastiCache through '}
-                  <a href="/cloud/private-cloud">{'Stealth Private Cloud'}</a>
+                  <a href="#private-cloud">{'Stealth Private Cloud'}</a>
                   {'. '}
-                  <a href="/cloud/contact">{'Contact us'}</a>
+                  <a href="#get-started">{'Contact us'}</a>
                   {' to discuss options and pricing.'}
                 </p>
               </div>
@@ -183,9 +186,7 @@ export function FaqSection() {
                   {
                     'Stealth Cloud runs PHP, Node.js, Python, Ruby, Go, and Rust apps on the same managed infrastructure. That includes Stealth, Symfony, Rails, Django, FastAPI, Flask, Next.js, Nuxt, Express, Hono, Go, Axum, and Actix Web. Push your repo, and Stealth Cloud detects the framework, configures the runtime, and deploys it with autoscaling and managed databases. '
                   }
-                  <a href="/cloud/frameworks">
-                    {'See all supported frameworks'}
-                  </a>
+                  <a href="#frameworks">{'See all supported frameworks'}</a>
                   {'.'}
                 </p>
               </div>
@@ -444,7 +445,7 @@ export function FaqSection() {
                   {
                     'Yes. Stealth Cloud offers Virtual Private Cloud (VPC) support, with dedicated network isolation and advanced DDoS protection for more security and networking control. '
                   }
-                  <a href="/cloud/contact">{'Contact us'}</a>
+                  <a href="#get-started">{'Contact us'}</a>
                   {' to discuss VPC support and pricing.'}
                 </p>
               </div>
@@ -593,7 +594,7 @@ export function FaqSection() {
                   {
                     'Our comparison guides cover deployments, scaling, background workers, databases, and pricing on Stealth Cloud and on Heroku, Render, Railway, Cloudways, VPS hosting, Stealth Forge, and Stealth Vapor. '
                   }
-                  <a href="/cloud/comparisons">{'Compare Stealth Cloud'}</a>
+                  <a href="#pricing">{'Compare Stealth Cloud'}</a>
                   {'.'}
                 </p>
               </div>

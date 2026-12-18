@@ -17,6 +17,7 @@ jobs:
       - run: npx vp check --no-fmt
       - run: npm run format:check
       - run: npm run types:check
+      - run: npm run test:js
       - run: npm run build
 
   test:

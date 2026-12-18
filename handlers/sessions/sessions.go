@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"errors"
-	"net/url"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -12,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/middleware/access"
 	"app/models"
 )
 
@@ -42,6 +42,14 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if _, err := rate.Attempt(r, "login-ip:"+r.IP(), rate.PerMinute(20)); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
+		}
+
+		return web.Fail(err)
+	}
+
 	limit := rate.PerMinute(5)
 	key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
 
@@ -69,7 +77,7 @@ func Store(r *web.Request) *web.Response {
 
 	_ = rate.Clear(r, key)
 
-	if intended, ok := r.Session().Pull[string]("url.intended"); ok && intendedAllowed(intended, user.IsAdmin()) {
+	if intended, ok := r.Session().Pull[string]("url.intended"); ok && access.AllowedPath(intended, user.IsAdmin()) {
 		return web.Redirect(intended)
 	}
 
@@ -84,29 +92,4 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.ClearHistory(r)
 
 	return web.Redirect("/")
-}
-
-// intendedAllowed reports whether a post-login redirect to a previously
-// intended URL stays inside the role's own area.
-func intendedAllowed(intended string, isAdmin bool) bool {
-	parsed, err := url.Parse(intended)
-	if err != nil {
-		return false
-	}
-
-	switch {
-	case parsed.Path == "/login" || parsed.Path == "/sign-up":
-		return false
-	case parsed.Path == "/admin" || strings.HasPrefix(parsed.Path, "/admin/"):
-		return isAdmin
-	case parsed.Path == "/dashboard" ||
-		parsed.Path == "/agent" ||
-		parsed.Path == "/storage" ||
-		strings.HasPrefix(parsed.Path, "/storage/") ||
-		parsed.Path == "/deployments" ||
-		strings.HasPrefix(parsed.Path, "/deployments/"):
-		return !isAdmin
-	}
-
-	return true
 }

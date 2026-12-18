@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"testing"
 
@@ -64,4 +65,23 @@ func TestSignedInUserIsRedirectedFromSignUp(t *testing.T) {
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).Get("/sign-up").AssertRedirect("/dashboard")
+}
+
+func TestSignUpThrottlesPerAddress(t *testing.T) {
+	client := tests.New(t)
+
+	for i := range 5 {
+		client.From("/sign-up").Post("/sign-up", signupForm(
+			fmt.Sprintf("Person %d", i),
+			fmt.Sprintf("person%d@example.com", i),
+			"password123",
+		)).AssertRedirect("/dashboard").AssertAuthenticated()
+		client.Post("/logout", url.Values{}).AssertRedirect("/")
+	}
+
+	client.From("/sign-up").Post("/sign-up", signupForm(
+		"Blocked Person",
+		"blocked@example.com",
+		"password123",
+	)).AssertRedirectBackWithErrors("email").AssertGuest()
 }

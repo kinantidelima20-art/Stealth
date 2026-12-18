@@ -1,4 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { cloudSection } from './sections';
+
+const section = cloudSection('run');
 
 const LOG_ENTRIES = [
   { level: 'info', message: 'Cache cleared for application settings.' },
@@ -507,14 +510,14 @@ export function RunSection() {
   return (
     <section
       ref={rootRef}
-      id="run"
-      aria-labelledby="run-title"
+      id={section.id}
+      aria-labelledby={`${section.id}-title`}
       className="flex flex-col border-t py-16 lg:py-20 gap-10 border-rule px-(--laravel-content-padding) lg:px-(--minimal-gutter) pb-0 lg:pb-0"
     >
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 max-w-none">
           <h2
-            id="run-title"
+            id={`${section.id}-title`}
             className="text-xl/[1.3] font-medium tracking-[-0.02em] text-pretty text-ink block"
           >
             <span className="block text-2xl/[1.3] tracking-[-0.02em] text-balance">
@@ -978,7 +981,7 @@ export function RunSection() {
         >
           <p className="max-w-[34rem] text-[17px] leading-[1.5] font-medium tracking-[-0.01em] text-pretty text-shade-light-9 dark:text-shade-dark-10 [&_strong]:font-medium [&_strong]:text-ink [&_a]:inline-link">
             <strong>
-              <a href="/cloud/monitoring">
+              <a href="#run">
                 {'Application logs, usage, metrics, and request status codes'}
               </a>
               {','}

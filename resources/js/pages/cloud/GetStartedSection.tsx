@@ -1,14 +1,18 @@
+import { cloudSection } from './sections';
+
+const section = cloudSection('get-started');
+
 export function GetStartedSection() {
   return (
     <section
-      id="get-started"
-      aria-labelledby="get-started-title"
+      id={section.id}
+      aria-labelledby={`${section.id}-title`}
       className="flex flex-col border-t py-16 lg:py-20 gap-10 border-rule px-(--laravel-content-padding) lg:px-(--minimal-gutter) lg:pb-28"
     >
       <div className="flex flex-col gap-6">
         <div className="flex max-w-[48rem] flex-col gap-4">
           <h2
-            id="get-started-title"
+            id={`${section.id}-title`}
             className="text-[28px]/[1.2] font-medium tracking-[-0.03em] text-pretty text-shade-light-12 sm:text-[32px]/[1.2] dark:text-shade-dark-12"
           >
             <span className="">{'Ready to ship?'}</span>
@@ -46,7 +50,7 @@ export function GetStartedSection() {
         </a>
         <a
           className="minimal-button group relative inline-flex shrink-0 items-center justify-center gap-2 text-sm/none font-medium tracking-[-0.01em] whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 h-10 px-5 border border-shade-light-6 bg-shade-light-1 text-shade-light-12 hover:bg-shade-light-2 focus-visible:bg-shade-light-2 active:bg-shade-light-3 dark:border-shade-dark-4 dark:bg-shade-dark-1 dark:text-shade-dark-12 dark:hover:bg-shade-dark-3 dark:focus-visible:bg-shade-dark-3 dark:active:bg-shade-dark-4 rounded-xs"
-          href="/cloud/contact"
+          href="#get-started"
         >
           {'Contact sales'}
         </a>

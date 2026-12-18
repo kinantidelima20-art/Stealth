@@ -45,12 +45,10 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	// Sign-up is the one public write into the database, and every account
-	// carries a storage quota: limit attempts per address, not per email,
+	// carries a storage quota: count every attempt per address, not per email,
 	// so rotating emails cannot bypass it.
-	limit := rate.PerMinute(5)
 	key := "signup:" + r.IP()
-
-	if _, err := rate.Check(r, key, limit); err != nil {
+	if _, err := rate.Attempt(r, key, rate.PerMinute(5)); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return web.Fail(tooMany.On("email", "Too many sign-up attempts. Please try again later."))
 		}
@@ -72,8 +70,6 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Create(r, &user); err != nil {
 		return web.Fail(err)
 	}
-
-	_ = rate.Clear(r, key)
 
 	if err := auth.Login(r, &user, false); err != nil {
 		return web.Fail(err)

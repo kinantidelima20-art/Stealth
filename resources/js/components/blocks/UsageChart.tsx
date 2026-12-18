@@ -5,26 +5,28 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 /**
  * UsageChart ported from Breeze UI (https://www.breezeui.com/blocks/usage-chart):
  * dithered audio bars with a trail + peak cap when the metric/range changes,
- * hover/drag/keyboard day reading, and a usage meter for the month so far.
- *
- * Data is a deterministic demo series for a hosting platform (60 days ending
- * 2026-11-23), kept in the single METRICS array below — swap `daily` for real
- * API series shaped the same way and the rest of the component follows.
+ * hover/drag/keyboard day reading, and a daily series summary.
  */
+export type UsageActivity = {
+  end_date: string;
+  users: number[];
+  buckets: number[];
+  services: number[];
+};
+
+type MetricId = 'users' | 'buckets' | 'services';
 
 type Metric = {
-  id: string;
+  id: MetricId;
   label: string;
   noun: string;
   daily: number[];
   format: (value: number) => string;
-  monthlyLimit: number;
   color: string;
   trailColor: string;
   peakColor: string;
 };
 
-const END_DATE = '2026-11-23';
 const DAY_MS = 86_400_000;
 const SPRING = {
   type: 'spring',
@@ -47,85 +49,45 @@ function parseUTC(iso: string) {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
-const END = parseUTC(END_DATE);
-
-/** Deterministic demo series, identical generation to the Breeze block. */
-function genDaily(
-  seed: number,
-  base: number,
-  {
-    weekend = 0.55,
-    growth = 0.3,
-    spikes = [],
-    digits = 0,
-  }: {
-    weekend?: number;
-    growth?: number;
-    spikes?: number[];
-    digits?: number;
-  } = {},
-) {
-  const scale = 10 ** digits;
-  return Array.from({ length: 60 }, (_, o) => {
-    const daysAgo = 59 - o;
-    const day = new Date(END.getTime() - daysAgo * DAY_MS).getUTCDay();
-    let d = Math.imul(1000 * seed + o, 0x9e3779b1);
-    d = Math.imul(d ^ (d >>> 16), 0x85ebca6b);
-    d = Math.imul(d ^ (d >>> 13), 0xc2b2ae35);
-    const rand = ((d ^= d >>> 16) >>> 0) / 4294967296;
-    return (
-      Math.round(
-        base *
-          (day === 0 || day === 6 ? weekend : 1) *
-          (0.8 + 0.4 * rand) *
-          (1 + (o / 59) * growth) *
-          (spikes.includes(daysAgo) ? 1.8 : 1) *
-          scale,
-      ) / scale
-    );
-  });
-}
-
 const COMPACT = new Intl.NumberFormat('en-US', {
   notation: 'compact',
   maximumFractionDigits: 1,
 });
-// Demo hosting activity: signups, sites created, databases created per day.
-const METRICS: Metric[] = [
+const METRIC_STYLES: Array<Omit<Metric, 'daily'>> = [
   {
-    id: 'user-baru',
-    label: 'New Users',
+    id: 'users',
+    label: 'New users',
     noun: 'new users',
-    daily: genDaily(11, 85, { weekend: 0.7, growth: 0.45, spikes: [6, 29] }),
     format: (v) => COMPACT.format(v),
-    monthlyLimit: 4000,
     color: '#ff7a2f',
     trailColor: '#f0457a',
     peakColor: '#8b5cf6',
   },
   {
-    id: 'website-dibuat',
-    label: 'Websites Created',
-    noun: 'websites',
-    daily: genDaily(12, 110, { weekend: 0.8, growth: 0.3, spikes: [12] }),
+    id: 'buckets',
+    label: 'Buckets created',
+    noun: 'buckets',
     format: (v) => COMPACT.format(v),
-    monthlyLimit: 5000,
     color: '#3b82f6',
     trailColor: '#22d3ee',
     peakColor: '#6366f1',
   },
   {
-    id: 'database-dibuat',
-    label: 'Databases Created',
-    noun: 'databases',
-    daily: genDaily(13, 38, { weekend: 0.6, growth: 0.2, spikes: [4, 21] }),
+    id: 'services',
+    label: 'Services created',
+    noun: 'services',
     format: (v) => COMPACT.format(v),
-    monthlyLimit: 1500,
     color: '#10b981',
     trailColor: '#a3e635',
     peakColor: '#0ea5e9',
   },
 ];
+const EMPTY_ACTIVITY: UsageActivity = {
+  end_date: new Date().toISOString().slice(0, 10),
+  users: Array<number>(60).fill(0),
+  buckets: Array<number>(60).fill(0),
+  services: Array<number>(60).fill(0),
+};
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -448,193 +410,6 @@ function AudioBars({
   );
 }
 
-type UsageBarProps = {
-  label: string;
-  value: number;
-  max: number;
-  format: (v: number) => string;
-  color: string;
-};
-
-/** Month-to-date meter: dithered thick line with a tapered tip, warn at 75% / danger at 90%. */
-function UsageBar({ label, value, max, format, color }: UsageBarProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const target = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
-  const currentRef = useRef(0);
-  const targetRef = useRef(target);
-  targetRef.current = target;
-  const restartRef = useRef<(() => void) | null>(null);
-  const reduced = useReducedMotion() ?? false;
-
-  useEffect(() => {
-    restartRef.current?.();
-  }, [target]);
-  const pct = Math.round(100 * target);
-  const tone = target >= 0.9 ? '#ef4444' : target >= 0.75 ? '#f5b400' : color;
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let raf = 0;
-    let last = 0;
-    let ink: [number, number, number, number] | null = null;
-
-    const draw = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = canvas.clientWidth;
-      const cw = Math.max(1, Math.round(w * dpr));
-      const ch = Math.round(30 * dpr);
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, 30);
-
-      ink ??= resolveRGBA('var(--foreground)');
-      // track + ticks + warn/danger marks
-      ctx.fillStyle = rgba(ink, 0.12);
-      ctx.fillRect(0, 14.5, w, 1);
-      ctx.fillStyle = rgba(ink, 0.2);
-      for (const t of [0.25, 0.5, 0.75])
-        ctx.fillRect(Math.round(t * (w - 1)), 12, 1, 6);
-      ctx.fillStyle = 'rgba(245,180,0,0.6)';
-      ctx.fillRect(Math.round(0.75 * (w - 1)) - 1, 2, 2, 4);
-      ctx.fillStyle = 'rgba(239,68,68,0.6)';
-      ctx.fillRect(Math.round(0.9 * (w - 1)) - 1, 2, 2, 4);
-
-      const ratio =
-        targetRef.current >= 0.75
-          ? targetRef.current >= 0.9
-            ? '#ef4444'
-            : '#f5b400'
-          : color;
-      const p = currentRef.current * w;
-      if (p < 0.5) return;
-      const thickness = 6;
-      const v = Math.max(10, 2.2 * thickness);
-      const cell = 2;
-      ctx.fillStyle = ratio;
-      for (let x = 0; x < p; x += cell) {
-        const fromTip = p - (x + cell / 2);
-        if (fromTip < 0) continue;
-        const bulge = Math.exp(-(((fromTip - 0.5 * v) / v) ** 2));
-        const taper = Math.sqrt(Math.min(1, fromTip / (0.45 * v)));
-        const radius = (thickness / 2) * (1 + 0.35 * bulge) * taper;
-        const opacity =
-          0.42 +
-          0.5 * Math.exp(-fromTip / (0.35 * Math.max(1, w))) +
-          0.25 * bulge;
-        const col = Math.floor(x / cell);
-        for (let y = 0; y < 30; y += cell) {
-          const rowDist = Math.abs(y + cell / 2 - 15);
-          if (rowDist > radius + 0.5 * cell) continue;
-          const row = Math.floor(y / cell);
-          if (opacity <= DITHER[(row % 4) * 4 + (col % 4)]) continue;
-          ctx.fillRect(x, y, cell, cell);
-        }
-      }
-    };
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.1, Math.max(0.001, (now - (last || now)) / 1000));
-      last = now;
-      const goal = targetRef.current;
-      currentRef.current += (goal - currentRef.current) * Math.min(1, dt * 6);
-      if (Math.abs(goal - currentRef.current) < 0.0005)
-        currentRef.current = goal;
-      draw();
-      if (currentRef.current !== goal) raf = requestAnimationFrame(tick);
-    };
-
-    const start = () => {
-      cancelAnimationFrame(raf);
-      if (reduced) {
-        currentRef.current = targetRef.current;
-        draw();
-        return;
-      }
-      last = 0;
-      raf = requestAnimationFrame(tick);
-    };
-    restartRef.current = start;
-    start();
-
-    const ro = new ResizeObserver(draw);
-    ro.observe(canvas);
-    const mo = new MutationObserver(() => {
-      ink = null;
-      draw();
-    });
-    mo.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class', 'style'],
-    });
-    return () => {
-      restartRef.current = null;
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      mo.disconnect();
-    };
-  }, [reduced]);
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] font-medium tracking-[0.16em] text-muted-foreground uppercase">
-          {label}
-        </span>
-        {target >= 0.9 ? (
-          <span
-            className="shrink-0 rounded-md px-1.5 py-px text-[10.5px] font-medium"
-            style={{
-              color: tone,
-              backgroundColor: `color-mix(in oklab, ${tone} 12%, transparent)`,
-            }}
-          >
-            Almost full
-          </span>
-        ) : target >= 0.75 ? (
-          <span
-            className="shrink-0 rounded-md px-1.5 py-px text-[10.5px] font-medium"
-            style={{
-              color: tone,
-              backgroundColor: `color-mix(in oklab, ${tone} 12%, transparent)`,
-            }}
-          >
-            Near limit
-          </span>
-        ) : null}
-      </div>
-      <div className="flex items-baseline gap-2">
-        <span className="text-[26px] leading-none font-semibold tracking-tight text-foreground tabular-nums">
-          {pct}%
-        </span>
-        <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-          {format(value)} / {format(max)}
-        </span>
-        <span className="ml-auto font-mono text-[12px] text-muted-foreground tabular-nums">
-          {format(Math.max(0, max - value))} left
-        </span>
-      </div>
-      <canvas
-        ref={canvasRef}
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={max}
-        aria-valuenow={Math.min(max, Math.max(0, value))}
-        aria-valuetext={`${pct}% used`}
-        className="block w-full"
-        style={{ height: 30 }}
-      />
-    </div>
-  );
-}
-
 function Change({ value }: { value: number | null }) {
   if (value === null || !Number.isFinite(value)) return null;
   const up = value >= 0;
@@ -657,19 +432,22 @@ const NOISE_STYLE = {
 export function UsageChart({
   className,
   title = 'Usage',
-  description = 'Across every project on your Pro plan.',
+  description = 'New users, buckets, and services over time.',
+  activity,
 }: {
   className?: string;
   title?: string;
   description?: string;
+  activity?: UsageActivity;
 }) {
   const reduced = useReducedMotion() ?? false;
   const uid = useId();
-  const [metricId, setMetricId] = useState(METRICS[0].id);
+  const [metricId, setMetricId] = useState<MetricId>('users');
   const [range, setRange] = useState<number>(30);
   const [hover, setHover] = useState<number | null>(null);
   const chartRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const data = activity ?? EMPTY_ACTIVITY;
 
   useEffect(() => {
     const el = chartRef.current;
@@ -680,7 +458,16 @@ export function UsageChart({
     return () => ro.disconnect();
   }, []);
 
-  const metric = METRICS.find((m) => m.id === metricId) ?? METRICS[0];
+  const end = useMemo(() => parseUTC(data.end_date), [data.end_date]);
+  const metrics = useMemo<Metric[]>(
+    () =>
+      METRIC_STYLES.map((metric) => ({
+        ...metric,
+        daily: data[metric.id] ?? [],
+      })),
+    [data],
+  );
+  const metric = metrics.find((m) => m.id === metricId) ?? metrics[0];
   const series = useMemo(() => metric.daily.slice(-range), [metric, range]);
   const count = Math.max(1, series.length);
   const max = Math.max(0, ...series);
@@ -692,7 +479,7 @@ export function UsageChart({
   const activeIndex = hover === null ? null : Math.min(hover, count - 1);
 
   const dayAt = (i: number) =>
-    new Date(END.getTime() - (count - 1 - i) * DAY_MS);
+    new Date(end.getTime() - (count - 1 - i) * DAY_MS);
   const dayFmt = new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
@@ -725,7 +512,9 @@ export function UsageChart({
 
   const average = sum(series) / count;
   const busiestIndex = series.indexOf(max);
-  const monthToDate = sum(metric.daily.slice(-END.getUTCDate()));
+  const monthToDate = sum(
+    metric.daily.slice(-Math.min(end.getUTCDate(), metric.daily.length)),
+  );
 
   const pickAt = (clientX: number) => {
     const el = chartRef.current;
@@ -806,11 +595,11 @@ export function UsageChart({
         aria-label="Metric"
         className="mt-4 grid border-y border-foreground/[0.07] sm:mt-5"
         style={{
-          gridTemplateColumns: `repeat(${METRICS.length}, minmax(0, 1fr))`,
+          gridTemplateColumns: `repeat(${metrics.length}, minmax(0, 1fr))`,
         }}
         role="tablist"
       >
-        {METRICS.map((m, idx) => {
+        {metrics.map((m, idx) => {
           const selected = m.id === metric.id;
           const total = sum(m.daily.slice(-range));
           const prev =
@@ -1058,13 +847,12 @@ export function UsageChart({
           </div>
         </div>
         <div className="col-span-2 min-w-0 border-t border-foreground/[0.07] px-4 py-3.5 sm:px-5 sm:py-4 md:col-span-1 md:border-t-0 md:px-7">
-          <UsageBar
-            label={`${monthFmt.format(END)} so far`}
-            value={monthToDate}
-            max={metric.monthlyLimit}
-            format={metric.format}
-            color={metric.color}
-          />
+          <div className="text-[13px] text-muted-foreground">
+            {monthFmt.format(end)} so far
+          </div>
+          <div className="mt-1 text-lg font-semibold tracking-tight tabular-nums">
+            {metric.format(monthToDate)}
+          </div>
         </div>
       </div>
     </section>

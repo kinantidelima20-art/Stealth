@@ -256,6 +256,7 @@ function SidebarContent({
               exact: true,
             },
             { label: 'Users', icon: Users, href: '/admin/users' },
+            { label: 'AI', icon: Bot, href: '/admin/ai' },
             { label: 'Usage', icon: Activity },
           ],
         },
@@ -544,6 +545,40 @@ function SidebarContent({
   );
 }
 
+function FlashToast() {
+  const { toast } = usePage().flash;
+  const [visible, setVisible] = useState<string | null>(() =>
+    typeof toast === 'string' ? toast : null,
+  );
+
+  useEffect(() => {
+    if (typeof toast !== 'string') return;
+    setVisible(toast);
+    const timer = window.setTimeout(() => setVisible(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  if (!visible) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed right-4 bottom-4 z-[60] flex max-w-sm items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground shadow-lg"
+    >
+      <span className="min-w-0 flex-1">{visible}</span>
+      <button
+        type="button"
+        onClick={() => setVisible(null)}
+        aria-label="Dismiss notification"
+        className="grid size-6 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -641,6 +676,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground antialiased">
+      <FlashToast />
       <div className="flex">
         {/* Desktop sidebar */}
         <motion.aside

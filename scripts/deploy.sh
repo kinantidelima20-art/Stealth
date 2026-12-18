@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Rebuild and publish the app to https://nazxf.my.id.
 #
-# Usage: ./deploy/deploy.sh
+# Usage: ./scripts/deploy.sh
 #
 # Rebuilds the "app" and "ssr" images from the current working tree (committed
-# or not), recreates only those two containers, then verifies that the public
-# site answers 200 and serves a freshly built CSS asset. Traefik, Postgres and
-# Redis are left untouched.
+# or not), recreates only those two containers, runs pending migrations, then
+# verifies that the public site answers 200 and serves a freshly built CSS
+# asset. Traefik, Postgres and Redis are left untouched.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -19,6 +19,9 @@ echo '==> Building app + ssr images'
 
 echo '==> Recreating app + ssr containers'
 "${compose[@]}" up -d app ssr
+
+echo '==> Running database migrations'
+"${compose[@]}" exec -T app /app/stealth migrate --force
 
 echo '==> Waiting for the app container to become healthy'
 healthy=''
@@ -37,7 +40,18 @@ fi
 
 echo '==> Verifying the public site'
 cache_bust="$(date +%s)"
-html="$(curl -fsS "${public_url}/?deploy=${cache_bust}")" || { echo "!! ${public_url} did not answer" >&2; exit 1; }
+html=''
+for _ in $(seq 1 15); do
+    if html="$(curl -fsS "${public_url}/?deploy=${cache_bust}")"; then
+        break
+    fi
+    html=''
+    sleep 2
+done
+if [ -z "$html" ]; then
+    echo "!! ${public_url} did not answer" >&2
+    exit 1
+fi
 status="$(curl -fsS -o /dev/null -w '%{http_code}' "${public_url}/?deploy=${cache_bust}")" || status='fail'
 css="$(grep -oE '/build/assets/app-[A-Za-z0-9_-]+\.css' <<<"$html" | head -1)"
 

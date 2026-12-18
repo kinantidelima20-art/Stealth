@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { cloudSection } from './sections';
+
 type MenuLink = { href: string; label: string; desc: string };
 type MenuGroup = { title: string; links: MenuLink[] };
 
@@ -43,60 +45,60 @@ function MenuGroups({ groups }: { groups: MenuGroup[] }) {
 
 const PLATFORM_GROUPS: MenuGroup[] = [
   {
-    title: 'Deploy',
+    title: cloudSection('deploy').title,
     links: [
       {
-        href: '/cloud/app-resources',
+        href: '#deploy',
         label: 'App resources',
         desc: 'Compute, workers, and storage',
       },
       {
-        href: '/cloud/managed-databases-and-cache',
+        href: '#deploy',
         label: 'Databases and cache',
         desc: 'Postgres, MySQL, and KV stores',
       },
       {
-        href: '/cloud/network',
+        href: '#deploy',
         label: 'Network',
         desc: 'Domains, SSL, and edge caching',
       },
     ],
   },
   {
-    title: 'Run',
+    title: cloudSection('run').title,
     links: [
       {
-        href: '/cloud/preview-environments',
+        href: '#run',
         label: 'Preview environments',
         desc: 'Spin up a live URL for each PR',
       },
       {
-        href: '/cloud/monitoring',
+        href: '#run',
         label: 'Monitoring',
         desc: 'Live logs and resource metrics',
       },
       {
-        href: '/cloud/model-gateway',
+        href: '#run',
         label: 'Model Gateway',
         desc: 'One key for every model provider',
       },
     ],
   },
   {
-    title: 'Scale',
+    title: cloudSection('scale').title,
     links: [
       {
-        href: '/cloud/autoscaling',
+        href: '#scale',
         label: 'Autoscaling',
         desc: 'Scale up and down with traffic',
       },
       {
-        href: '/cloud/scale-to-zero',
+        href: '#scale',
         label: 'Scale to zero',
         desc: 'Stop paying for idle compute',
       },
       {
-        href: '/cloud/managed-queues',
+        href: '#scale',
         label: 'Managed queues',
         desc: 'Workers sized to queue depth',
       },
@@ -119,33 +121,37 @@ const RESOURCES_GROUPS: MenuGroup[] = [
         desc: 'The latest features and fixes',
       },
       {
-        href: '/cloud/deploy-a-laravel-app',
+        href: '#get-started',
         label: 'Deploy a Stealth app',
         desc: 'Ship your first app in minutes',
       },
-      { href: '/blog', label: 'Blog', desc: 'News, tutorials, and updates' },
+      {
+        href: 'https://laravel.com/blog',
+        label: 'Blog',
+        desc: 'News, tutorials, and updates',
+      },
     ],
   },
   {
     title: 'Explore',
     links: [
       {
-        href: '/cloud/frameworks',
+        href: '#frameworks',
         label: 'Frameworks',
         desc: 'Every language Cloud runs',
       },
       {
-        href: '/cloud/migrations',
+        href: '#deploy',
         label: 'Migration guides',
         desc: 'Step-by-step moves to Cloud',
       },
       {
-        href: '/cloud/comparisons',
+        href: '#pricing',
         label: 'Compare Stealth Cloud',
         desc: 'See how Cloud stacks up',
       },
       {
-        href: '/cloud/events',
+        href: 'https://laravel.com/events',
         label: 'Events',
         desc: 'Live demos, Q&As, and more',
       },
@@ -320,7 +326,7 @@ export function Header() {
                 <a
                   aria-label="Stealth Cloud"
                   className="-m-1 shrink-0 p-1"
-                  href="/cloud"
+                  href="/"
                 >
                   <svg
                     viewBox="0 0.17 20 20"
@@ -449,7 +455,7 @@ export function Header() {
                 <li className="shrink-0">
                   <a
                     className="flex px-2 py-1.5 text-sm/5 font-medium tracking-[-0.01em] focus-inset text-shade-light-11 hover:text-shade-light-12 dark:text-shade-dark-11 dark:hover:text-shade-dark-12"
-                    href="/cloud/pricing"
+                    href="#pricing"
                   >
                     {'Pricing'}
                   </a>
@@ -457,7 +463,7 @@ export function Header() {
                 <li className="shrink-0">
                   <a
                     className="flex px-2 py-1.5 text-sm/5 font-medium tracking-[-0.01em] focus-inset text-shade-light-11 hover:text-shade-light-12 dark:text-shade-dark-11 dark:hover:text-shade-dark-12"
-                    href="/cloud/enterprise"
+                    href="#private-cloud"
                   >
                     {'Enterprise'}
                   </a>
@@ -525,7 +531,7 @@ export function Header() {
               className="group flex min-h-12 items-center gap-x-2 border-t border-shade-light-6 bg-shade-light-2 px-6 py-3 text-sm/5 tracking-[-0.01em] outline-none data-highlighted:bg-shade-light-3 dark:border-shade-dark-6 dark:bg-shade-dark-2 dark:data-highlighted:bg-shade-dark-3 in-data-[palette=slate]:transition-[background-color,color] in-data-[palette=slate]:duration-100 in-data-[palette=slate]:ease-[ease-out] in-data-[palette=slate]:data-highlighted:duration-50 motion-reduce:transition-none"
               data-orientation="vertical"
               data-radix-collection-item=""
-              href="/cloud/private-cloud"
+              href="#private-cloud"
               role="menuitem"
               tabIndex={-1}
             >
@@ -581,7 +587,7 @@ export function Header() {
                     className="group/more flex items-center gap-1 text-sm/5 font-medium tracking-[-0.01em] text-ink outline-none"
                     data-orientation="vertical"
                     data-radix-collection-item=""
-                    href="/cloud/customer-stories"
+                    href="#customers"
                     role="menuitem"
                     tabIndex={-1}
                   >
@@ -854,7 +860,7 @@ export function Header() {
           <li className="border-b border-rule">
             <a
               className="flex h-14 w-full items-center justify-between gap-4 px-(--laravel-content-padding) text-[15px]/5 font-medium tracking-[-0.01em] text-shade-light-12 hover:bg-shade-light-2 focus-visible:-outline-offset-2 focus-visible:bg-shade-light-2 dark:text-shade-dark-12 dark:hover:bg-shade-dark-3 dark:focus-visible:bg-shade-dark-3"
-              href="/cloud/pricing"
+              href="#pricing"
             >
               {'Pricing'}
             </a>
@@ -862,7 +868,7 @@ export function Header() {
           <li className="border-b border-rule">
             <a
               className="flex h-14 w-full items-center justify-between gap-4 px-(--laravel-content-padding) text-[15px]/5 font-medium tracking-[-0.01em] text-shade-light-12 hover:bg-shade-light-2 focus-visible:-outline-offset-2 focus-visible:bg-shade-light-2 dark:text-shade-dark-12 dark:hover:bg-shade-dark-3 dark:focus-visible:bg-shade-dark-3"
-              href="/cloud/enterprise"
+              href="#private-cloud"
             >
               {'Enterprise'}
             </a>
