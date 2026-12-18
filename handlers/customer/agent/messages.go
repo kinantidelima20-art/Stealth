@@ -348,7 +348,7 @@ func startGeneration(r *web.Request, thread models.AIThread, target aiservice.Ch
 
 func streamAssistant(r *web.Request, thread models.AIThread, assistant models.AIMessage) *web.Response {
 	threadID := thread.ID
-	initialThread := threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
+	initialThread := threadRowFrom(thread)
 
 	return web.StreamEvents(func(send func(web.Event) error) error {
 		sendEvent := func(name string, data any) error {
@@ -467,7 +467,7 @@ func streamFromDatabase(
 ) error {
 	threadRowValue := fallbackThread
 	if storedThread, err := model.Find[models.AIThread](r, threadID); err == nil {
-		threadRowValue = threadRow{ID: storedThread.ID, Title: storedThread.Title, ModelID: storedThread.ModelID, UpdatedAt: storedThread.UpdatedAt}
+		threadRowValue = threadRowFrom(storedThread)
 	}
 	if current.Status != messageStatusStreaming {
 		return sendTerminalState(r, threadRowValue, current, sendEvent)
@@ -555,7 +555,7 @@ func streamFromDatabase(
 
 func sendTerminalState(r *web.Request, threadRowValue threadRow, current models.AIMessage, sendEvent func(string, any) error) error {
 	if storedThread, err := model.Find[models.AIThread](r, current.ThreadID); err == nil {
-		threadRowValue = threadRow{ID: storedThread.ID, Title: storedThread.Title, ModelID: storedThread.ModelID, UpdatedAt: storedThread.UpdatedAt}
+		threadRowValue = threadRowFrom(storedThread)
 	}
 	switch current.Status {
 	case messageStatusDone:
@@ -600,7 +600,7 @@ func StreamThread(r *web.Request) *web.Response {
 		return web.NoContent()
 	}
 	assistant := *active
-	threadRowValue := threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
+	threadRowValue := threadRowFrom(thread)
 
 	return web.StreamEvents(func(send func(web.Event) error) error {
 		sendEvent := func(name string, data any) error {
@@ -645,7 +645,7 @@ func StopThread(r *web.Request) *web.Response {
 		active.ErrorMessage = ""
 		active.CancelRequested = false
 		active.LeaseExpiresAt = nil
-		threadRowValue := threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
+		threadRowValue := threadRowFrom(thread)
 		_ = aiservice.AppendStreamEvent(r, active.ID, "done", map[string]any{
 			"thread":  threadRowValue,
 			"message": messagePayload(*active, nil),

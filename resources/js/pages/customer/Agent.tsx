@@ -47,6 +47,7 @@ import './agent-markdown.css';
 
 type ThreadRow = {
   id: number;
+  public_id?: string;
   title: string;
   model_id?: number;
   updated_at: string;
@@ -162,6 +163,12 @@ const interFont = {
     "'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif",
 } as CSSProperties;
 
+function threadHref(thread: ThreadRow): string {
+  return thread.public_id
+    ? `/agent/chat/${thread.public_id}`
+    : `/agent?thread=${thread.id}`;
+}
+
 function latestArtifact(messages: MessageRow[]): ArtifactRow | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const artifacts = messages[i].artifacts;
@@ -259,6 +266,9 @@ export default function Agent({
     setCurrentThread(activeThread);
     setMessages(initialMessages);
     setArtifact(latestArtifact(initialMessages));
+    if (activeThread) {
+      window.history.replaceState({}, '', threadHref(activeThread));
+    }
     const last = initialMessages[initialMessages.length - 1];
     const failedNotice =
       last?.role === 'assistant' &&
@@ -573,7 +583,7 @@ export default function Agent({
         savedThread,
         ...current.filter((item) => item.id !== savedThread.id),
       ]);
-      window.history.replaceState({}, '', `/agent?thread=${savedThread.id}`);
+      window.history.replaceState({}, '', threadHref(savedThread));
     };
 
     const handleEvent = (event: string, data: string) => {
@@ -1068,7 +1078,7 @@ export default function Agent({
                       )}
                     >
                       <Link
-                        href={`/agent?thread=${thread.id}`}
+                        href={threadHref(thread)}
                         className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <MessageSquare
@@ -1116,7 +1126,10 @@ export default function Agent({
                     if (value === 0) {
                       startNewChat();
                     } else {
-                      router.visit(`/agent?thread=${value}`);
+                      const thread = threadList.find(
+                        (item) => item.id === value,
+                      );
+                      if (thread) router.visit(threadHref(thread));
                     }
                   }}
                   className="h-8 min-w-0 flex-1 rounded-md bg-background px-2 text-sm text-foreground ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"

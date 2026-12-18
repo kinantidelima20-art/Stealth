@@ -47,6 +47,33 @@ func TestAgentPageListsOnlyEnabledModelsFromActiveProviders(t *testing.T) {
 	res.AssertDontSee("disabled-model")
 }
 
+func TestAgentUsesRandomPublicThreadIDsInURLs(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	first := models.AIThread{UserID: user.ID, Title: "First"}
+	if err := model.Create(acting.Context(), &first); err != nil {
+		t.Fatal(err)
+	}
+	second := models.AIThread{UserID: user.ID, Title: "Second"}
+	if err := model.Create(acting.Context(), &second); err != nil {
+		t.Fatal(err)
+	}
+	if first.PublicID == "" || second.PublicID == "" || first.PublicID == second.PublicID {
+		t.Fatalf("expected distinct public IDs, got %q and %q", first.PublicID, second.PublicID)
+	}
+
+	acting.Get("/agent/chat/"+first.PublicID).AssertOK().
+		AssertInertia("customer/Agent").
+		AssertProp("activeThread.public_id", first.PublicID).
+		AssertProp("threads.0.public_id", second.PublicID)
+	acting.Get("/agent?thread="+first.PublicID).AssertOK().
+		AssertInertia("customer/Agent").
+		AssertProp("activeThread.public_id", first.PublicID)
+	acting.Get("/agent/chat/does-not-exist").AssertStatus(http.StatusNotFound)
+}
+
 func TestAgentStreamsReplyPersistsThreadAndArtifact(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

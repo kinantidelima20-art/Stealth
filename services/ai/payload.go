@@ -8,6 +8,7 @@ import (
 
 type ThreadRow struct {
 	ID        int64     `json:"id"`
+	PublicID  string    `json:"public_id"`
 	Title     string    `json:"title"`
 	ModelID   int64     `json:"model_id"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -35,7 +36,7 @@ type MessageRow struct {
 }
 
 func ThreadRowFrom(thread models.AIThread) ThreadRow {
-	return ThreadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
+	return ThreadRow{ID: thread.ID, PublicID: thread.PublicID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
 }
 
 func MessagePayload(message models.AIMessage, artifacts []ArtifactRow) MessageRow {

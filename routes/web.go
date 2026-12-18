@@ -65,6 +65,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Middleware(access.Customer{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", customer.Show).Name("dashboard")
 			route.Get("/agent", agent.Show).Name("agent")
+			route.Get("/agent/chat/{id}", agent.Show)
 			route.Get("/agent/threads", agent.Threads)
 			route.Post("/agent/messages", agent.SendMessage)
 			route.Post("/agent/messages/{id}/edit", agent.EditMessage)

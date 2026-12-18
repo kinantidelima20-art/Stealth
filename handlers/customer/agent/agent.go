@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 )
 
 type pageQuery struct {
-	Thread int64 `json:"thread"`
+	Thread string `json:"thread"`
 }
 
 type threadsQuery struct {
@@ -37,9 +38,20 @@ const (
 
 type threadRow struct {
 	ID        int64     `json:"id"`
+	PublicID  string    `json:"public_id"`
 	Title     string    `json:"title"`
 	ModelID   int64     `json:"model_id"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func threadRowFrom(thread models.AIThread) threadRow {
+	return threadRow{
+		ID:        thread.ID,
+		PublicID:  thread.PublicID,
+		Title:     thread.Title,
+		ModelID:   thread.ModelID,
+		UpdatedAt: thread.UpdatedAt,
+	}
 }
 
 type modelOption struct {
@@ -87,18 +99,19 @@ func Show(r *web.Request) *web.Response {
 	var activeThread *threadRow
 	messages := []messageRow{}
 	hasMoreMessages := false
-	if query.Thread > 0 {
-		thread, err := model.Query[models.AIThread]().
-			WhereEq("id", query.Thread).
-			WhereEq("user_id", user.ID).
-			First(r)
+	identifier := strings.TrimSpace(r.PathValue("id"))
+	if identifier == "" {
+		identifier = strings.TrimSpace(query.Thread)
+	}
+	if identifier != "" {
+		thread, err := findOwnedThread(r, user.ID, identifier)
 		if err != nil {
 			if db.IsNotFound(err) {
 				return web.Abort(http.StatusNotFound)
 			}
 			return web.Fail(err)
 		}
-		row := threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
+		row := threadRowFrom(thread)
 		activeThread = &row
 
 		messages, hasMoreMessages, err = loadMessages(r, thread.ID, 0, messagePageSize)
@@ -150,7 +163,7 @@ func loadThreads(ctx context.Context, userID int64, limit, offset int) ([]thread
 	}
 	rows := make([]threadRow, 0, len(threads))
 	for _, thread := range threads {
-		rows = append(rows, threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt})
+		rows = append(rows, threadRowFrom(thread))
 	}
 	return rows, hasMore, nil
 }
@@ -370,14 +383,11 @@ func DownloadArtifact(r *web.Request) *web.Response {
 }
 
 func loadOwnedThread(r *web.Request, userID int64) (models.AIThread, *web.Response) {
-	id, err := r.PathInt("id")
-	if err != nil {
+	identifier := strings.TrimSpace(r.PathValue("id"))
+	if identifier == "" {
 		return models.AIThread{}, respond.JSONError("Chat not found.", http.StatusNotFound)
 	}
-	thread, err := model.Query[models.AIThread]().
-		WhereEq("id", id).
-		WhereEq("user_id", userID).
-		First(r)
+	thread, err := findOwnedThread(r, userID, identifier)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return models.AIThread{}, respond.JSONError("Chat not found.", http.StatusNotFound)
@@ -385,6 +395,16 @@ func loadOwnedThread(r *web.Request, userID int64) (models.AIThread, *web.Respon
 		return models.AIThread{}, web.Fail(err)
 	}
 	return thread, nil
+}
+
+func findOwnedThread(ctx context.Context, userID int64, identifier string) (models.AIThread, error) {
+	query := model.Query[models.AIThread]().WhereEq("user_id", userID)
+	if id, err := strconv.ParseInt(identifier, 10, 64); err == nil {
+		query = query.WhereEq("id", id)
+	} else {
+		query = query.WhereEq("public_id", identifier)
+	}
+	return query.First(ctx)
 }
 
 func safeFilename(title string) string {

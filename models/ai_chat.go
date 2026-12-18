@@ -1,10 +1,16 @@
 package models
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/str"
+)
 
 // AIThread is a customer's chat thread with an AI model.
 type AIThread struct {
 	ID        int64     `json:"id"`
+	PublicID  string    `json:"public_id" db:",default"`
 	UserID    int64     `json:"user_id"`
 	Title     string    `json:"title"`
 	ModelID   int64     `json:"model_id"`
@@ -13,6 +19,13 @@ type AIThread struct {
 }
 
 func (AIThread) TableName() string { return "ai_threads" }
+
+func (thread *AIThread) Creating(context.Context) error {
+	if thread.PublicID == "" {
+		thread.PublicID = str.UUID7()
+	}
+	return nil
+}
 
 // AIMessage is one message inside a thread. RawContent keeps artifact code
 // blocks for model context while Content is the cleaned text shown in the UI.
