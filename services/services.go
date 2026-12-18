@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -14,6 +15,12 @@ type Services struct {
 	Storage         objstore.Storage
 	StorageEndpoint string
 	StorageRegion   string
+
+	AIPerMinute        int
+	AIPerDay           int
+	AIDailyTokenBudget int
+	AIProviderTimeout  time.Duration
+	AIMaxOutputTokens  int
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -28,6 +35,11 @@ func New(env *config.Env, app *laravel.App) Services {
 	}
 
 	return Services{
+		AIPerMinute:        env.Int("AGENT_RATE_PER_MINUTE", 10),
+		AIPerDay:           env.Int("AGENT_RATE_PER_DAY", 100),
+		AIDailyTokenBudget: env.Int("AGENT_DAILY_TOKEN_BUDGET", 100000),
+		AIProviderTimeout:  env.Value("AI_PROVIDER_TIMEOUT", 5*time.Minute, time.ParseDuration),
+		AIMaxOutputTokens:  env.Int("AI_MAX_OUTPUT_TOKENS", 4096),
 		Storage: objstore.NewGarage(objstore.Config{
 			AdminURL:         env.String("GARAGE_ADMIN_URL", "http://garage:3903"),
 			AdminToken:       env.String("GARAGE_ADMIN_TOKEN", ""),

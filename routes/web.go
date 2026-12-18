@@ -65,10 +65,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Middleware(access.Customer{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", customer.Show).Name("dashboard")
 			route.Get("/agent", agent.Show).Name("agent")
+			route.Get("/agent/threads", agent.Threads)
 			route.Post("/agent/messages", agent.SendMessage)
 			route.Post("/agent/messages/{id}/edit", agent.EditMessage)
 			route.Post("/agent/threads/{id}/regenerate", agent.RegenerateMessage)
+			route.Get("/agent/threads/{id}/messages", agent.Messages)
 			route.Get("/agent/threads/{id}/stream", agent.StreamThread)
+			route.Post("/agent/threads/{id}/stop", agent.StopThread)
 			route.Post("/agent/threads/{id}/delete", agent.DestroyThread)
 			route.Get("/agent/artifacts/{id}/download", agent.DownloadArtifact)
 			route.Get("/storage", storage.Index).Name("storage")

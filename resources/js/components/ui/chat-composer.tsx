@@ -78,6 +78,8 @@ export type ChatComposerProps = {
   tray?: boolean;
   thinking?: ThinkingMode;
   onThinkingChange?: (mode: ThinkingMode) => void;
+  streaming?: boolean;
+  onStop?: () => void;
 };
 
 type ApprovalChoice = {
@@ -243,6 +245,8 @@ export function ChatComposer({
   tray = true,
   thinking = 'default',
   onThinkingChange,
+  streaming = false,
+  onStop,
 }: ChatComposerProps) {
   const { session, state } = useAgentSession({
     models,
@@ -405,6 +409,7 @@ export function ChatComposer({
   const canSend = session.canSend();
 
   const send = () => {
+    if (streaming) return;
     if (session.send()) {
       inputRef.current?.focus();
     }
@@ -579,15 +584,27 @@ export function ChatComposer({
                 >
                   <MicIcon />
                 </button>
-                <button
-                  type="button"
-                  className="ui-ccc__send"
-                  aria-label="Send message"
-                  disabled={!canSend}
-                  onClick={send}
-                >
-                  <ArrowUpIcon />
-                </button>
+                {streaming ? (
+                  <button
+                    type="button"
+                    className="ui-ccc__send ui-ccc__send--stop"
+                    aria-label="Stop generating"
+                    title="Stop generating"
+                    onClick={onStop}
+                  >
+                    <StopIcon />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="ui-ccc__send"
+                    aria-label="Send message"
+                    disabled={!canSend}
+                    onClick={send}
+                  >
+                    <ArrowUpIcon />
+                  </button>
+                )}
               </div>
               <div
                 className="ui-ccc__group ui-ccc__group--end ui-ccc__group--voice"
@@ -1439,6 +1456,14 @@ function ChevronIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function StopIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
     </svg>
   );
 }

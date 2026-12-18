@@ -80,6 +80,8 @@ services:
       SERVER_BODY_TIMEOUT: '600'
       DATABASE_URL: postgres://${POSTGRES_USER:-stealth}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-stealth}
       REDIS_URL: redis://redis:6379
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: database
       INERTIA_SSR: 'true'
       INERTIA_SSR_URL: http://ssr:13714
       GARAGE_ADMIN_URL: http://garage:3903
@@ -110,6 +112,33 @@ services:
       # router websecure + tls.certresolver=lecert di sini. Lihat docs/traefik.md.
     networks:
       - stealth-edge
+      - stealth-internal
+
+  worker:
+    image: stealth-app:local
+    restart: unless-stopped
+    command: ['queue:work', '--sleep=1']
+    env_file:
+      - deploy/.env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      APP_URL: ${APP_URL:-http://nazxf.my.id}
+      DATABASE_URL: postgres://${POSTGRES_USER:-stealth}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-stealth}
+      REDIS_URL: redis://redis:6379
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: database
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-https://s3.nazxf.my.id}
+      STORAGE_WEB_HOST: ${STORAGE_WEB_HOST:-nazxf.my.id}
+      STORAGE_REGION: garage
+    volumes:
+      - app-storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
       - stealth-internal
 
   ssr:

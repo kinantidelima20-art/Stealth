@@ -358,6 +358,10 @@
   color: var(--ui-ccc-faint);
   cursor: default;
 }
+.ui-ccc__send--stop {
+  background: var(--ui-ccc-alert) !important;
+  color: #fff !important;
+}
 .ui-ccc__send:not(:disabled):active {
   transform: scale(0.94);
 }
