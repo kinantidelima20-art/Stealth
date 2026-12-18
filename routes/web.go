@@ -67,7 +67,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/agent", agent.Show).Name("agent")
 			route.Get("/agent/chat/{id}", agent.Show)
 			route.Get("/agent/threads", agent.Threads)
-			route.Post("/agent/messages", agent.SendMessage)
+			route.Post("/agent/messages", agent.SendMessage).Limits(web.Limits{Body: 12 << 20})
 			route.Post("/agent/messages/{id}/edit", agent.EditMessage)
 			route.Post("/agent/threads/{id}/regenerate", agent.RegenerateMessage)
 			route.Get("/agent/threads/{id}/messages", agent.Messages)

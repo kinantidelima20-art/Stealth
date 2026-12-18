@@ -35,6 +35,7 @@ type AIMessage struct {
 	Role             string     `json:"role"`
 	Content          string     `json:"content"`
 	RawContent       string     `json:"raw_content"`
+	Attachments      string     `json:"attachments" db:",default"`
 	Thinking         string     `json:"thinking"`
 	Status           string     `json:"status" db:",default"`
 	ErrorMessage     string     `json:"error_message" db:",default"`

@@ -50,6 +50,15 @@ test('send trims, reports model, clears message, and ignores blank input', () =>
   assert.equal(value.canSend(), false);
 });
 
+test('send can submit an empty message when attachments are present', () => {
+  const { value, calls } = session();
+  assert.equal(value.canSend(), false);
+  assert.equal(value.canSend(true), true);
+  assert.equal(value.send(true), true);
+  assert.deepEqual(calls.send, [{ message: '', details: { model: 'auto' } }]);
+  assert.equal(value.getSnapshot().announcement, 'Message sent.');
+});
+
 test('folder, approval, model, app, and plan transitions update state and callbacks', () => {
   const { value, calls } = session();
   value.selectFolder('Hiring');

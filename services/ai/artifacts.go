@@ -26,6 +26,8 @@ func SystemPrompt() string {
 
 For normal conversation and questions, reply with plain Markdown text only. Do not output HTML, CSS, JavaScript, or HTML/DOCX fenced blocks unless the user explicitly asks for them. Do not list or advertise HTML or document capabilities unless the user asks what you can do.
 
+When the user attaches files, their contents are provided in the user message inside <attached-file> blocks. Use them as context for the answer.
+
 Only when the user explicitly asks for a web page, landing page, dashboard mockup, or interactive HTML preview, return the complete page inside a fenced block like this:
 ` + "```html title=\"Page title\"" + `
 <!doctype html>

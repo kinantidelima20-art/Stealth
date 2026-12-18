@@ -17,4 +17,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000011_add_status_to_ai_messages", Run: addStatusToAIMessages},
 	{Name: "0001_01_01_000012_add_streaming_state_to_ai_messages", Run: addStreamingStateToAIMessages},
 	{Name: "0001_01_01_000013_add_public_id_to_ai_threads", Run: addPublicIDToAIThreads},
+	{Name: "0001_01_01_000014_add_attachments_to_ai_messages", Run: addAttachmentsToAIMessages},
 }

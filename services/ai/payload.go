@@ -24,15 +24,16 @@ type ArtifactRow struct {
 }
 
 type MessageRow struct {
-	ID           int64         `json:"id"`
-	Role         string        `json:"role"`
-	Content      string        `json:"content"`
-	Thinking     string        `json:"thinking"`
-	Status       string        `json:"status"`
-	ErrorMessage string        `json:"error_message"`
-	ModelName    string        `json:"model_name"`
-	CreatedAt    time.Time     `json:"created_at"`
-	Artifacts    []ArtifactRow `json:"artifacts"`
+	ID           int64           `json:"id"`
+	Role         string          `json:"role"`
+	Content      string          `json:"content"`
+	Thinking     string          `json:"thinking"`
+	Status       string          `json:"status"`
+	ErrorMessage string          `json:"error_message"`
+	ModelName    string          `json:"model_name"`
+	CreatedAt    time.Time       `json:"created_at"`
+	Artifacts    []ArtifactRow   `json:"artifacts"`
+	Attachments  []AttachmentRow `json:"attachments"`
 }
 
 func ThreadRowFrom(thread models.AIThread) ThreadRow {
@@ -53,5 +54,6 @@ func MessagePayload(message models.AIMessage, artifacts []ArtifactRow) MessageRo
 		ModelName:    message.ModelName,
 		CreatedAt:    message.CreatedAt,
 		Artifacts:    artifacts,
+		Attachments:  ParseAttachmentRows(message.Attachments),
 	}
 }

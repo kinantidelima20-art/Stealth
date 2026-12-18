@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -379,6 +380,134 @@ func TestAgentProviderFailureSendsErrorEventAndKeepsUserMessage(t *testing.T) {
 	acting.AssertDatabaseCount("ai_threads", 1)
 	acting.AssertDatabaseCount("ai_messages", 1)
 	acting.AssertDatabaseCount("ai_artifacts", 0)
+}
+
+func TestAgentSendsAttachmentsAsContextAndReturnsMetadata(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	providerID := createAIProvider(t, acting, models.AIProviderOpenAI, "https://api.openai.test/v1", "sk-secret", true)
+	modelID := createAIModel(t, acting, providerID, "gpt-4.1", "GPT 4.1", true, true)
+
+	body := sseEvent(map[string]any{
+		"choices": []map[string]any{{"delta": map[string]string{"content": "Summary"}}},
+	}) + "data: [DONE]\n\n"
+	fake := httpclienttest.New(acting).
+		PreventStrayRequests().
+		Respond("api.openai.test/v1/chat/completions", httpclienttest.Text(body).WithHeader("Content-Type", "text/event-stream"))
+
+	res := acting.PostJSON("/agent/messages", map[string]any{
+		"model_id": modelID,
+		"content":  "Summarize the notes",
+		"attachments": []map[string]any{
+			{"name": "notes.txt", "content": "Project launch is Friday."},
+		},
+	})
+	res.AssertOK()
+	if !strings.Contains(res.Body, "event: done") {
+		t.Fatalf("expected done event, got %s", res.Body)
+	}
+
+	fake.AssertSent(func(req *httpclienttest.Request) bool {
+		data, err := req.JSON[map[string]any]()
+		if err != nil {
+			return false
+		}
+		messages, _ := data["messages"].([]any)
+		if len(messages) != 2 {
+			return false
+		}
+		userMessage, _ := messages[1].(map[string]any)
+		content, _ := userMessage["content"].(string)
+		return strings.Contains(content, "Summarize the notes") &&
+			strings.Contains(content, `<attached-file name="notes.txt" size="25">`) &&
+			strings.Contains(content, "Project launch is Friday.")
+	})
+
+	threads, err := model.Query[models.AIThread]().WhereEq("user_id", user.ID).Get(acting.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(threads) != 1 {
+		t.Fatalf("expected one thread, got %d", len(threads))
+	}
+	userMessage, err := model.Query[models.AIMessage]().WhereEq("thread_id", threads[0].ID).WhereEq("role", "user").First(acting.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if userMessage.Content != "Summarize the notes" {
+		t.Fatalf("visible user content = %q", userMessage.Content)
+	}
+	if !strings.Contains(userMessage.RawContent, `name="notes.txt"`) || !strings.Contains(userMessage.RawContent, "Project launch is Friday.") {
+		t.Fatalf("raw content missing attachment: %q", userMessage.RawContent)
+	}
+	rows := aiservice.ParseAttachmentRows(userMessage.Attachments)
+	if len(rows) != 1 || rows[0].Name != "notes.txt" || rows[0].Size != 25 {
+		t.Fatalf("unexpected attachment metadata: %+v", rows)
+	}
+
+	acting.Get("/agent?thread="+itoa64(threads[0].ID)).AssertOK().
+		AssertInertia("customer/Agent").
+		AssertProp("messages.0.attachments.0.name", "notes.txt").
+		AssertProp("messages.0.attachments.0.size", 25)
+}
+
+func TestAgentAllowsAttachmentOnlyMessage(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	providerID := createAIProvider(t, acting, models.AIProviderOpenAI, "https://api.openai.test/v1", "sk-secret", true)
+	modelID := createAIModel(t, acting, providerID, "gpt-4.1", "GPT 4.1", true, true)
+
+	body := sseEvent(map[string]any{
+		"choices": []map[string]any{{"delta": map[string]string{"content": "Received"}}},
+	}) + "data: [DONE]\n\n"
+	httpclienttest.New(acting).
+		PreventStrayRequests().
+		Respond("api.openai.test/v1/chat/completions", httpclienttest.Text(body).WithHeader("Content-Type", "text/event-stream"))
+
+	acting.PostJSON("/agent/messages", map[string]any{
+		"model_id": modelID,
+		"content":  "",
+		"attachments": []map[string]any{
+			{"name": "brief.md", "content": "# Brief"},
+		},
+	}).AssertOK()
+
+	thread, err := model.Query[models.AIThread]().WhereEq("user_id", user.ID).First(acting.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if thread.Title != "brief.md" {
+		t.Fatalf("thread title = %q, want brief.md", thread.Title)
+	}
+}
+
+func TestAgentRejectsOversizedOrTooManyAttachments(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	tooMany := make([]map[string]any, 11)
+	for i := range tooMany {
+		tooMany[i] = map[string]any{"name": fmt.Sprintf("file-%d.txt", i), "content": "x"}
+	}
+	acting.PostJSON("/agent/messages", map[string]any{
+		"content":     "Check these",
+		"attachments": tooMany,
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	acting.PostJSON("/agent/messages", map[string]any{
+		"content": "Too large",
+		"attachments": []map[string]any{
+			{"name": "big.txt", "content": strings.Repeat("x", 1<<20+1)},
+		},
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	acting.AssertDatabaseCount("ai_threads", 0)
+	acting.AssertDatabaseCount("ai_messages", 0)
 }
 
 func TestAgentRejectsInvalidMessagesAndUnavailableModels(t *testing.T) {

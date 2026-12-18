@@ -11,6 +11,7 @@ import {
   Eye,
   LoaderCircle,
   MessageSquare,
+  Paperclip,
   Pencil,
   Plus,
   RotateCcw,
@@ -41,7 +42,6 @@ import {
   AGENT_APPS,
   AGENT_CONNECTED_APPS,
   AGENT_DICTATION,
-  AGENT_FOLDERS,
 } from './agent-products';
 import './agent-markdown.css';
 
@@ -71,6 +71,15 @@ type ArtifactRow = {
   created_at: string;
 };
 
+type AttachmentRow = {
+  name: string;
+  size: number;
+};
+
+type PendingAttachment = AttachmentRow & {
+  content: string;
+};
+
 type MessageRow = {
   id: number;
   role: string;
@@ -81,6 +90,7 @@ type MessageRow = {
   model_name: string;
   created_at: string;
   artifacts: ArtifactRow[];
+  attachments?: AttachmentRow[];
 };
 
 type AgentProps = {
@@ -101,6 +111,20 @@ const EMPTY_MODELS: ModelOption[] = [];
 
 const THINKING_STORAGE_KEY = 'stealth.agent.thinking';
 const STREAM_RECONNECT_ATTEMPTS = 6;
+const MAX_ATTACHMENTS = 10;
+const MAX_ATTACHMENT_BYTES = 1 << 20;
+const MAX_ATTACHMENT_TOTAL_BYTES = 4 << 20;
+
+function isTextFile(bytes: Uint8Array): boolean {
+  const sample = bytes;
+  if (sample.includes(0)) return false;
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(sample);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function previewCSP(html: string): string {
   const meta =
@@ -245,8 +269,14 @@ export default function Agent({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editValue, setEditValue] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [pendingAttachments, setPendingAttachments] = useState<
+    PendingAttachment[]
+  >([]);
+  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
   const activeThreadIdRef = useRef<number | null>(activeThread?.id ?? null);
   const stoppingRef = useRef(false);
@@ -266,6 +296,8 @@ export default function Agent({
     setCurrentThread(activeThread);
     setMessages(initialMessages);
     setArtifact(latestArtifact(initialMessages));
+    setPendingAttachments([]);
+    setSelectedFolder(null);
     if (activeThread) {
       window.history.replaceState({}, '', threadHref(activeThread));
     }
@@ -305,6 +337,10 @@ export default function Agent({
     }
     bottomRef.current?.scrollIntoView({ block: 'end' });
   }, [messages, streaming]);
+
+  useEffect(() => {
+    if (pendingAttachments.length === 0) setSelectedFolder(null);
+  }, [pendingAttachments.length]);
 
   const orderedModels = useMemo(() => {
     const preferred = currentThread?.model_id ?? 0;
@@ -358,6 +394,8 @@ export default function Agent({
     setMoreMessages(false);
     setArtifact(null);
     setNotice(null);
+    setPendingAttachments([]);
+    setSelectedFolder(null);
     window.history.replaceState({}, '', '/agent');
   }
 
@@ -406,6 +444,7 @@ export default function Agent({
       const older = (data.messages ?? []).map((message) => ({
         ...message,
         artifacts: message.artifacts ?? [],
+        attachments: message.attachments ?? [],
       }));
       const scroll = scrollRef.current;
       const oldHeight = scroll?.scrollHeight ?? 0;
@@ -515,6 +554,7 @@ export default function Agent({
     const normalizeMessage = (message: MessageRow): MessageRow => ({
       ...message,
       artifacts: message.artifacts ?? [],
+      attachments: message.attachments ?? [],
     });
 
     const clearPending = () => {
@@ -781,15 +821,105 @@ export default function Agent({
     }
   }
 
+  async function addFiles(files: File[], fromFolder: boolean) {
+    if (files.length === 0) return;
+    if (fromFolder) {
+      files.sort((a, b) =>
+        (a.webkitRelativePath || a.name).localeCompare(
+          b.webkitRelativePath || b.name,
+        ),
+      );
+    }
+    const folderName =
+      fromFolder && files[0]
+        ? (files[0].webkitRelativePath || '').split('/')[0] || 'Folder'
+        : null;
+    let count = pendingAttachments.length;
+    let total = pendingAttachments.reduce((sum, item) => sum + item.size, 0);
+    const accepted: PendingAttachment[] = [];
+    let skipped = 0;
+    for (const file of files) {
+      const name = fromFolder
+        ? file.webkitRelativePath || file.name
+        : file.name;
+      if (
+        count >= MAX_ATTACHMENTS ||
+        file.size > MAX_ATTACHMENT_BYTES ||
+        total + file.size > MAX_ATTACHMENT_TOTAL_BYTES
+      ) {
+        skipped += 1;
+        continue;
+      }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!isTextFile(bytes)) {
+          skipped += 1;
+          continue;
+        }
+        accepted.push({ name, size: bytes.byteLength, content: '' });
+        accepted[accepted.length - 1].content = new TextDecoder().decode(bytes);
+        count += 1;
+        total += bytes.byteLength;
+      } catch {
+        skipped += 1;
+      }
+    }
+    if (accepted.length > 0) {
+      setPendingAttachments((current) => [...current, ...accepted]);
+      if (folderName) setSelectedFolder(folderName);
+      setNotice(null);
+    }
+    if (skipped > 0) {
+      setNotice({
+        tone: 'error',
+        text: `Skipped ${skipped} unsupported or oversized file(s). You can attach up to ${MAX_ATTACHMENTS} text files, 1 MB each and 4 MB total.`,
+      });
+    }
+  }
+
+  function handleFileInput(
+    input: HTMLInputElement | null,
+    fromFolder: boolean,
+  ) {
+    if (!input) return;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    void addFiles(files, fromFolder);
+  }
+
+  function pickFiles() {
+    const input = fileInputRef.current;
+    if (!input) return;
+    input.value = '';
+    input.click();
+  }
+
+  function pickFolder() {
+    const input = folderInputRef.current;
+    if (!input) return;
+    input.value = '';
+    input.setAttribute('webkitdirectory', '');
+    input.setAttribute('directory', '');
+    input.click();
+  }
+
+  function removeAttachment(index: number) {
+    setPendingAttachments((current) =>
+      current.filter((_, itemIndex) => itemIndex !== index),
+    );
+  }
+
   async function sendMessage(message: string, details: { model: string }) {
     if (streaming) return;
     const modelId = Number(details.model) || 0;
     if (modelId === 0) return;
     const modelOption = models.find((model) => model.id === modelId);
+    const outgoing = pendingAttachments;
     const stamp = Date.now();
     const userId = -stamp;
     const assistantId = -stamp - 1;
     const now = new Date().toISOString();
+    const attachmentRows = outgoing.map(({ name, size }) => ({ name, size }));
 
     setMessages((current) => [
       ...current,
@@ -800,6 +930,7 @@ export default function Agent({
         model_name: '',
         created_at: now,
         artifacts: [],
+        attachments: attachmentRows,
       },
       {
         id: assistantId,
@@ -810,6 +941,8 @@ export default function Agent({
         artifacts: [],
       },
     ]);
+    setPendingAttachments([]);
+    setSelectedFolder(null);
     setNotice(null);
     setStreaming(true);
 
@@ -820,6 +953,7 @@ export default function Agent({
         model_id: modelId,
         content: message,
         thinking: thinkingMode,
+        attachments: outgoing.map(({ name, content }) => ({ name, content })),
       },
       assistantId,
       userId,
@@ -952,23 +1086,48 @@ export default function Agent({
       lastMessage.status === 'cancelled');
 
   const composer = (
-    <ChatComposer
-      key={currentThread?.id ?? 'new'}
-      models={chatModels}
-      folders={AGENT_FOLDERS}
-      apps={AGENT_APPS}
-      connectedApps={AGENT_CONNECTED_APPS}
-      dictation={AGENT_DICTATION}
-      placeholder={
-        streaming ? 'Waiting for the response...' : 'Start by typing...'
-      }
-      thinking={thinkingMode}
-      onThinkingChange={changeThinkingMode}
-      onModelChange={(model) => setSelectedModelId(Number(model.id) || 0)}
-      onSend={(message, details) => void sendMessage(message, details)}
-      streaming={streaming}
-      onStop={() => void stopGeneration()}
-    />
+    <>
+      <ChatComposer
+        key={currentThread?.id ?? 'new'}
+        models={chatModels}
+        folder={selectedFolder}
+        attachments={pendingAttachments.map(({ name, size }) => ({
+          name,
+          size,
+        }))}
+        onRemoveAttachment={removeAttachment}
+        apps={AGENT_APPS}
+        connectedApps={AGENT_CONNECTED_APPS}
+        dictation={AGENT_DICTATION}
+        placeholder={
+          streaming ? 'Waiting for the response...' : 'Start by typing...'
+        }
+        thinking={thinkingMode}
+        onThinkingChange={changeThinkingMode}
+        onAttach={(item) => {
+          if (item === 'files') pickFiles();
+          if (item === 'folder') pickFolder();
+        }}
+        onModelChange={(model) => setSelectedModelId(Number(model.id) || 0)}
+        onSend={(message, details) => void sendMessage(message, details)}
+        streaming={streaming}
+        onStop={() => void stopGeneration()}
+      />
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(event) => handleFileInput(event.currentTarget, false)}
+      />
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(event) => handleFileInput(event.currentTarget, true)}
+      />
+    </>
   );
 
   return (
@@ -1251,9 +1410,41 @@ export default function Agent({
                                   )}
                                 >
                                   {isUser ? (
-                                    <p className="whitespace-pre-wrap break-words">
-                                      {message.content}
-                                    </p>
+                                    <>
+                                      {message.content && (
+                                        <p className="whitespace-pre-wrap break-words">
+                                          {message.content}
+                                        </p>
+                                      )}
+                                      {(message.attachments ?? []).length >
+                                        0 && (
+                                        <ul
+                                          aria-label="Attached files"
+                                          className={cn(
+                                            'flex flex-wrap gap-1.5',
+                                            message.content && 'mt-2',
+                                          )}
+                                        >
+                                          {(message.attachments ?? []).map(
+                                            (attachment, attachmentIndex) => (
+                                              <li
+                                                key={`${attachment.name}-${attachmentIndex}`}
+                                                title={attachment.name}
+                                                className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-background/15 px-2 py-1 text-xs text-background"
+                                              >
+                                                <Paperclip
+                                                  className="size-3 shrink-0"
+                                                  aria-hidden="true"
+                                                />
+                                                <span className="truncate">
+                                                  {attachment.name}
+                                                </span>
+                                              </li>
+                                            ),
+                                          )}
+                                        </ul>
+                                      )}
+                                    </>
                                   ) : (
                                     <>
                                       {message.thinking ? (

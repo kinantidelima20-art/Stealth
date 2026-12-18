@@ -24,8 +24,14 @@ import (
 	aiservice "app/services/ai"
 )
 
+type messageRow = aiservice.MessageRow
+
 const (
 	maxMessageRunes         = 20000
+	maxAttachments          = 10
+	maxAttachmentBytes      = 1 << 20
+	maxAttachmentTotalBytes = 4 << 20
+	maxAttachmentNameRunes  = 240
 	messageStatusStreaming  = models.AIMessageStatusStreaming
 	messageStatusDone       = models.AIMessageStatusDone
 	messageStatusError      = models.AIMessageStatusError
@@ -40,10 +46,11 @@ const (
 )
 
 type messageInput struct {
-	ThreadID int64  `json:"thread_id"`
-	ModelID  int64  `json:"model_id"`
-	Content  string `json:"content"`
-	Thinking string `json:"thinking"`
+	ThreadID    int64                  `json:"thread_id"`
+	ModelID     int64                  `json:"model_id"`
+	Content     string                 `json:"content"`
+	Thinking    string                 `json:"thinking"`
+	Attachments []aiservice.Attachment `json:"attachments"`
 }
 
 type regenerateInput struct {
@@ -63,7 +70,11 @@ func SendMessage(r *web.Request) *web.Response {
 	if err != nil {
 		return respond.JSONError("Invalid message request.", http.StatusBadRequest)
 	}
-	content, failure := validateContent(input.Content)
+	attachments, failure := validateAttachments(input.Attachments)
+	if failure != nil {
+		return failure
+	}
+	content, failure := validateContent(input.Content, len(attachments) > 0)
 	if failure != nil {
 		return failure
 	}
@@ -93,7 +104,7 @@ func SendMessage(r *web.Request) *web.Response {
 		}
 		thread.ModelID = target.Model.ID
 		if strings.TrimSpace(thread.Title) == "" || thread.Title == "New chat" {
-			thread.Title = threadTitle(content)
+			thread.Title = threadTitle(titleSource(content, attachments))
 		}
 		if err := model.Save(r, &thread); err != nil {
 			return web.Fail(err)
@@ -104,7 +115,7 @@ func SendMessage(r *web.Request) *web.Response {
 		}
 		thread = models.AIThread{
 			UserID:  user.ID,
-			Title:   threadTitle(content),
+			Title:   threadTitle(titleSource(content, attachments)),
 			ModelID: target.Model.ID,
 		}
 		if err := model.Create(r, &thread); err != nil {
@@ -113,11 +124,12 @@ func SendMessage(r *web.Request) *web.Response {
 	}
 
 	userMessage := models.AIMessage{
-		ThreadID:   thread.ID,
-		Role:       "user",
-		Content:    content,
-		RawContent: content,
-		ModelName:  target.Model.ModelID,
+		ThreadID:    thread.ID,
+		Role:        "user",
+		Content:     content,
+		RawContent:  aiservice.BuildMessageRawContent(content, attachments),
+		Attachments: aiservice.EncodeAttachmentRows(attachments),
+		ModelName:   target.Model.ModelID,
 	}
 	if err := model.Create(r, &userMessage); err != nil {
 		return web.Fail(err)
@@ -188,7 +200,7 @@ func EditMessage(r *web.Request) *web.Response {
 	if err != nil {
 		return respond.JSONError("Invalid edit request.", http.StatusBadRequest)
 	}
-	content, failure := validateContent(input.Content)
+	content, failure := validateContent(input.Content, false)
 	if failure != nil {
 		return failure
 	}
@@ -224,6 +236,7 @@ func EditMessage(r *web.Request) *web.Response {
 
 	message.Content = content
 	message.RawContent = content
+	message.Attachments = ""
 	if err := model.Save(r, &message); err != nil {
 		return web.Fail(err)
 	}
@@ -268,15 +281,51 @@ func ensureAgentLimits(r *web.Request, userID int64) *web.Response {
 	return nil
 }
 
-func validateContent(raw string) (string, *web.Response) {
+func validateContent(raw string, allowEmpty bool) (string, *web.Response) {
 	content := strings.TrimSpace(raw)
-	if content == "" {
+	if content == "" && !allowEmpty {
 		return "", respond.JSONError("Write a message first.", http.StatusUnprocessableEntity)
 	}
 	if utf8.RuneCountInString(content) > maxMessageRunes {
 		return "", respond.JSONError("Message is too long.", http.StatusUnprocessableEntity)
 	}
 	return content, nil
+}
+
+func validateAttachments(input []aiservice.Attachment) ([]aiservice.Attachment, *web.Response) {
+	if len(input) == 0 {
+		return nil, nil
+	}
+	if len(input) > maxAttachments {
+		return nil, respond.JSONError("Attach up to 10 files per message.", http.StatusUnprocessableEntity)
+	}
+	attachments := make([]aiservice.Attachment, 0, len(input))
+	total := 0
+	for _, item := range input {
+		name := strings.TrimSpace(item.Name)
+		if name == "" || utf8.RuneCountInString(name) > maxAttachmentNameRunes || strings.ContainsAny(name, "\x00\r\n") {
+			return nil, respond.JSONError("Invalid file name.", http.StatusUnprocessableEntity)
+		}
+		if len(item.Content) > maxAttachmentBytes {
+			return nil, respond.JSONError("Each attached file must be 1 MB or smaller.", http.StatusUnprocessableEntity)
+		}
+		total += len(item.Content)
+		if total > maxAttachmentTotalBytes {
+			return nil, respond.JSONError("Attached files are too large. Keep the total under 4 MB.", http.StatusUnprocessableEntity)
+		}
+		attachments = append(attachments, aiservice.Attachment{Name: name, Content: item.Content})
+	}
+	return attachments, nil
+}
+
+func titleSource(content string, attachments []aiservice.Attachment) string {
+	if content != "" {
+		return content
+	}
+	if len(attachments) > 0 {
+		return attachments[0].Name
+	}
+	return content
 }
 
 func resolveTarget(r *web.Request, modelID int64, thinking string) (aiservice.ChatTarget, *web.Response) {
@@ -348,7 +397,7 @@ func startGeneration(r *web.Request, thread models.AIThread, target aiservice.Ch
 
 func streamAssistant(r *web.Request, thread models.AIThread, assistant models.AIMessage) *web.Response {
 	threadID := thread.ID
-	initialThread := threadRowFrom(thread)
+	initialThread := aiservice.ThreadRowFrom(thread)
 
 	return web.StreamEvents(func(send func(web.Event) error) error {
 		sendEvent := func(name string, data any) error {
@@ -399,7 +448,7 @@ func streamAssistant(r *web.Request, thread models.AIThread, assistant models.AI
 func forwardStreamEvents(
 	r *web.Request,
 	messageID int64,
-	fallbackThread threadRow,
+	fallbackThread aiservice.ThreadRow,
 	index int,
 	events []aiservice.StreamEvent,
 	sendEvent func(string, any) error,
@@ -461,13 +510,13 @@ func forwardStreamEvents(
 func streamFromDatabase(
 	r *web.Request,
 	threadID int64,
-	fallbackThread threadRow,
+	fallbackThread aiservice.ThreadRow,
 	current models.AIMessage,
 	sendEvent func(string, any) error,
 ) error {
 	threadRowValue := fallbackThread
 	if storedThread, err := model.Find[models.AIThread](r, threadID); err == nil {
-		threadRowValue = threadRowFrom(storedThread)
+		threadRowValue = aiservice.ThreadRowFrom(storedThread)
 	}
 	if current.Status != messageStatusStreaming {
 		return sendTerminalState(r, threadRowValue, current, sendEvent)
@@ -553,9 +602,9 @@ func streamFromDatabase(
 	}
 }
 
-func sendTerminalState(r *web.Request, threadRowValue threadRow, current models.AIMessage, sendEvent func(string, any) error) error {
+func sendTerminalState(r *web.Request, threadRowValue aiservice.ThreadRow, current models.AIMessage, sendEvent func(string, any) error) error {
 	if storedThread, err := model.Find[models.AIThread](r, current.ThreadID); err == nil {
-		threadRowValue = threadRowFrom(storedThread)
+		threadRowValue = aiservice.ThreadRowFrom(storedThread)
 	}
 	switch current.Status {
 	case messageStatusDone:
@@ -600,7 +649,7 @@ func StreamThread(r *web.Request) *web.Response {
 		return web.NoContent()
 	}
 	assistant := *active
-	threadRowValue := threadRowFrom(thread)
+	threadRowValue := aiservice.ThreadRowFrom(thread)
 
 	return web.StreamEvents(func(send func(web.Event) error) error {
 		sendEvent := func(name string, data any) error {
@@ -645,7 +694,7 @@ func StopThread(r *web.Request) *web.Response {
 		active.ErrorMessage = ""
 		active.CancelRequested = false
 		active.LeaseExpiresAt = nil
-		threadRowValue := threadRowFrom(thread)
+		threadRowValue := aiservice.ThreadRowFrom(thread)
 		_ = aiservice.AppendStreamEvent(r, active.ID, "done", map[string]any{
 			"thread":  threadRowValue,
 			"message": messagePayload(*active, nil),
@@ -715,7 +764,7 @@ func streamingAssistant(ctx context.Context, threadID int64) (*models.AIMessage,
 	return &message, nil
 }
 
-func artifactsForMessage(ctx context.Context, messageID int64) ([]artifactRow, error) {
+func artifactsForMessage(ctx context.Context, messageID int64) ([]aiservice.ArtifactRow, error) {
 	saved, err := model.Query[models.AIArtifact]().
 		WhereEq("message_id", messageID).
 		OrderBy("id").
@@ -723,9 +772,9 @@ func artifactsForMessage(ctx context.Context, messageID int64) ([]artifactRow, e
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]artifactRow, 0, len(saved))
+	rows := make([]aiservice.ArtifactRow, 0, len(saved))
 	for _, artifact := range saved {
-		rows = append(rows, artifactRow{
+		rows = append(rows, aiservice.ArtifactRow{
 			ID:        artifact.ID,
 			MessageID: artifact.MessageID,
 			Kind:      artifact.Kind,
@@ -737,21 +786,11 @@ func artifactsForMessage(ctx context.Context, messageID int64) ([]artifactRow, e
 	return rows, nil
 }
 
-func messagePayload(message models.AIMessage, artifacts []artifactRow) messageRow {
+func messagePayload(message models.AIMessage, artifacts []aiservice.ArtifactRow) aiservice.MessageRow {
 	if artifacts == nil {
-		artifacts = []artifactRow{}
+		artifacts = []aiservice.ArtifactRow{}
 	}
-	return messageRow{
-		ID:           message.ID,
-		Role:         message.Role,
-		Content:      message.Content,
-		Thinking:     message.Thinking,
-		Status:       message.Status,
-		ErrorMessage: message.ErrorMessage,
-		ModelName:    message.ModelName,
-		CreatedAt:    message.CreatedAt,
-		Artifacts:    artifacts,
-	}
+	return aiservice.MessagePayload(message, artifacts)
 }
 
 func newRunID() (string, error) {

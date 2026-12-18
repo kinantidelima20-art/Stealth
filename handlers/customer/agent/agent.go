@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -36,24 +35,6 @@ const (
 	messagePageSize = 50
 )
 
-type threadRow struct {
-	ID        int64     `json:"id"`
-	PublicID  string    `json:"public_id"`
-	Title     string    `json:"title"`
-	ModelID   int64     `json:"model_id"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-func threadRowFrom(thread models.AIThread) threadRow {
-	return threadRow{
-		ID:        thread.ID,
-		PublicID:  thread.PublicID,
-		Title:     thread.Title,
-		ModelID:   thread.ModelID,
-		UpdatedAt: thread.UpdatedAt,
-	}
-}
-
 type modelOption struct {
 	ID           int64  `json:"id"`
 	ModelID      string `json:"model_id"`
@@ -61,27 +42,6 @@ type modelOption struct {
 	ProviderName string `json:"provider_name"`
 	ProviderType string `json:"provider_type"`
 	IsDefault    bool   `json:"is_default"`
-}
-
-type artifactRow struct {
-	ID        int64     `json:"id"`
-	MessageID int64     `json:"message_id"`
-	Kind      string    `json:"kind"`
-	Title     string    `json:"title"`
-	Content   string    `json:"content"`
-	CreatedAt time.Time `json:"created_at"`
-}
-
-type messageRow struct {
-	ID           int64         `json:"id"`
-	Role         string        `json:"role"`
-	Content      string        `json:"content"`
-	Thinking     string        `json:"thinking"`
-	Status       string        `json:"status"`
-	ErrorMessage string        `json:"error_message"`
-	ModelName    string        `json:"model_name"`
-	CreatedAt    time.Time     `json:"created_at"`
-	Artifacts    []artifactRow `json:"artifacts"`
 }
 
 func Show(r *web.Request) *web.Response {
@@ -96,7 +56,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	var activeThread *threadRow
+	var activeThread *aiservice.ThreadRow
 	messages := []messageRow{}
 	hasMoreMessages := false
 	identifier := strings.TrimSpace(r.PathValue("id"))
@@ -111,7 +71,7 @@ func Show(r *web.Request) *web.Response {
 			}
 			return web.Fail(err)
 		}
-		row := threadRowFrom(thread)
+		row := aiservice.ThreadRowFrom(thread)
 		activeThread = &row
 
 		messages, hasMoreMessages, err = loadMessages(r, thread.ID, 0, messagePageSize)
@@ -146,7 +106,7 @@ func Show(r *web.Request) *web.Response {
 	})
 }
 
-func loadThreads(ctx context.Context, userID int64, limit, offset int) ([]threadRow, bool, error) {
+func loadThreads(ctx context.Context, userID int64, limit, offset int) ([]aiservice.ThreadRow, bool, error) {
 	threads, err := model.Query[models.AIThread]().
 		WhereEq("user_id", userID).
 		OrderByDesc("updated_at").
@@ -161,9 +121,9 @@ func loadThreads(ctx context.Context, userID int64, limit, offset int) ([]thread
 	if hasMore {
 		threads = threads[:limit]
 	}
-	rows := make([]threadRow, 0, len(threads))
+	rows := make([]aiservice.ThreadRow, 0, len(threads))
 	for _, thread := range threads {
-		rows = append(rows, threadRowFrom(thread))
+		rows = append(rows, aiservice.ThreadRowFrom(thread))
 	}
 	return rows, hasMore, nil
 }
@@ -192,7 +152,7 @@ func loadMessages(ctx context.Context, threadID, before int64, limit int) ([]mes
 	for _, message := range saved {
 		ids = append(ids, message.ID)
 	}
-	artifactsByMessage := map[int64][]artifactRow{}
+	artifactsByMessage := map[int64][]aiservice.ArtifactRow{}
 	if len(ids) > 0 {
 		artifacts, err := model.Query[models.AIArtifact]().
 			WhereIn("message_id", ids).
@@ -202,7 +162,7 @@ func loadMessages(ctx context.Context, threadID, before int64, limit int) ([]mes
 			return nil, false, err
 		}
 		for _, artifact := range artifacts {
-			artifactsByMessage[artifact.MessageID] = append(artifactsByMessage[artifact.MessageID], artifactRow{
+			artifactsByMessage[artifact.MessageID] = append(artifactsByMessage[artifact.MessageID], aiservice.ArtifactRow{
 				ID:        artifact.ID,
 				MessageID: artifact.MessageID,
 				Kind:      artifact.Kind,
@@ -217,19 +177,9 @@ func loadMessages(ctx context.Context, threadID, before int64, limit int) ([]mes
 	for _, message := range saved {
 		artifacts := artifactsByMessage[message.ID]
 		if artifacts == nil {
-			artifacts = []artifactRow{}
+			artifacts = []aiservice.ArtifactRow{}
 		}
-		rows = append(rows, messageRow{
-			ID:           message.ID,
-			Role:         message.Role,
-			Content:      message.Content,
-			Thinking:     message.Thinking,
-			Status:       message.Status,
-			ErrorMessage: message.ErrorMessage,
-			ModelName:    message.ModelName,
-			CreatedAt:    message.CreatedAt,
-			Artifacts:    artifacts,
-		})
+		rows = append(rows, aiservice.MessagePayload(message, artifacts))
 	}
 	return rows, hasMore, nil
 }
