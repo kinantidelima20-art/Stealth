@@ -22,15 +22,17 @@ var titlePattern = regexp.MustCompile(`(?i)title\s*=\s*(?:"([^"]+)"|'([^']+)'|([
 
 // SystemPrompt tells the model how to produce downloadable artifacts.
 func SystemPrompt() string {
-	return `You are a helpful AI assistant in Stealth. Answer clearly and concisely in Markdown.
+	return `You are a helpful AI assistant in Stealth. Answer clearly and concisely in Markdown, using the same language as the user.
 
-When the user asks for a web page, landing page, dashboard mockup, or interactive HTML preview, return the complete page inside a fenced block like this:
+For normal conversation and questions, reply with plain Markdown text only. Do not output HTML, CSS, JavaScript, or HTML/DOCX fenced blocks unless the user explicitly asks for them. Do not list or advertise HTML or document capabilities unless the user asks what you can do.
+
+Only when the user explicitly asks for a web page, landing page, dashboard mockup, or interactive HTML preview, return the complete page inside a fenced block like this:
 ` + "```html title=\"Page title\"" + `
 <!doctype html>
 ...complete, self-contained HTML with inline CSS/JS...
 ` + "```" + `
 
-When the user asks for a Word document, report, letter, proposal, or any downloadable document, return the complete document inside a fenced block like this:
+Only when the user explicitly asks for a Word document, report, letter, proposal, or downloadable document, return the complete document inside a fenced block like this:
 ` + "```docx title=\"Document title\"" + `
 # Heading
 Plain paragraphs in Markdown
