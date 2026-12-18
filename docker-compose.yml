@@ -118,6 +118,8 @@ services:
     image: stealth-app:local
     restart: unless-stopped
     command: ['queue:work', '--sleep=1']
+    healthcheck:
+      disable: true
     env_file:
       - deploy/.env
     environment:
@@ -139,6 +141,7 @@ services:
       redis:
         condition: service_healthy
     networks:
+      - stealth-edge
       - stealth-internal
 
   ssr:
