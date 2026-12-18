@@ -256,6 +256,7 @@ function SidebarContent({
               exact: true,
             },
             { label: 'Users', icon: Users, href: '/admin/users' },
+            { label: 'AI', icon: Bot, href: '/admin/ai' },
             { label: 'Usage', icon: Activity },
           ],
         },

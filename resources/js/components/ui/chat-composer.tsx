@@ -24,6 +24,40 @@ import './chat-composer.css';
 
 export type { ApprovalMode, ChatApp, ChatModel } from '../../lib/agent-session';
 
+export type ThinkingMode = 'default' | 'off' | 'low' | 'high' | 'max';
+
+const THINKING_OPTIONS: Array<{
+  id: ThinkingMode;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: 'default',
+    label: 'Default',
+    description: "Use the model's default thinking setting",
+  },
+  {
+    id: 'off',
+    label: 'Off',
+    description: 'Answer without a thought process',
+  },
+  {
+    id: 'low',
+    label: 'Low',
+    description: 'Light reasoning before answering',
+  },
+  {
+    id: 'high',
+    label: 'High',
+    description: 'Balanced reasoning before answering',
+  },
+  {
+    id: 'max',
+    label: 'Max',
+    description: 'Deepest reasoning before answering',
+  },
+];
+
 export type ChatComposerProps = {
   placeholder?: string;
   models?: ChatModel[];
@@ -42,6 +76,8 @@ export type ChatComposerProps = {
   onAppsChange?: (connected: string[]) => void;
   foot?: ReactNode;
   tray?: boolean;
+  thinking?: ThinkingMode;
+  onThinkingChange?: (mode: ThinkingMode) => void;
 };
 
 type ApprovalChoice = {
@@ -205,6 +241,8 @@ export function ChatComposer({
   onAppsChange,
   foot,
   tray = true,
+  thinking = 'default',
+  onThinkingChange,
 }: ChatComposerProps) {
   const { session, state } = useAgentSession({
     models,
@@ -241,6 +279,7 @@ export function ChatComposer({
   const approvalBtnRef = useRef<HTMLButtonElement>(null);
   const folderBtnRef = useRef<HTMLButtonElement>(null);
   const appsBtnRef = useRef<HTMLButtonElement>(null);
+  const thinkingBtnRef = useRef<HTMLButtonElement>(null);
   const modelBtnRef = useRef<HTMLButtonElement>(null);
   const previousModelWidthRef = useRef(0);
   const [approvalMorphed, setApprovalMorphed] = useState(false);
@@ -291,6 +330,12 @@ export function ChatComposer({
     session.selectApproval(mode);
     setOpenMenu(null);
     approvalBtnRef.current?.focus();
+  };
+
+  const selectThinking = (mode: ThinkingMode) => {
+    onThinkingChange?.(mode);
+    setOpenMenu(null);
+    thinkingBtnRef.current?.focus();
   };
 
   const handleAddPick = (id: string) => {
@@ -393,6 +438,9 @@ export function ChatComposer({
     approvalOptions.find((option) => option.id === approvalMode) ??
     approvalOptions[0];
   const ActiveApprovalIcon = activeApproval.Icon;
+  const activeThinking =
+    THINKING_OPTIONS.find((option) => option.id === thinking) ??
+    THINKING_OPTIONS[0];
   const ModelLogo = model?.Logo;
 
   const closeAndRestore =
@@ -602,6 +650,27 @@ export function ChatComposer({
                   </span>
                 </button>
               )}
+              {onThinkingChange && (
+                <button
+                  ref={thinkingBtnRef}
+                  type="button"
+                  className="ui-ccc__row ui-ccc__row--thinking"
+                  aria-haspopup="listbox"
+                  aria-expanded={openMenu === 'thinking'}
+                  onClick={() => toggleMenu('thinking')}
+                  onKeyDown={handleButtonKeyDown('thinking')}
+                >
+                  <span className="ui-ccc__thinking-icon" aria-hidden="true">
+                    <PlanIcon />
+                  </span>
+                  <span className="ui-ccc__row-label">
+                    Thinking: {activeThinking.label}
+                  </span>
+                  <span className="ui-ccc__chevron" aria-hidden="true">
+                    <ChevronIcon />
+                  </span>
+                </button>
+              )}
               {apps.length > 0 && (
                 <button
                   ref={appsBtnRef}
@@ -754,6 +823,29 @@ export function ChatComposer({
             container={bodyRef}
             onPick={selectFolder}
             onClose={closeAndRestore(folderBtnRef)}
+          />
+        )}
+        {onThinkingChange && (
+          <Menu
+            open={openMenu === 'thinking'}
+            label="Thinking"
+            align="start"
+            sections={[
+              {
+                title: 'Thinking',
+                rows: THINKING_OPTIONS.map((option): MenuRow => ({
+                  id: option.id,
+                  label: option.label,
+                  description: option.description,
+                  icon: <PlanIcon />,
+                  checked: option.id === thinking,
+                })),
+              },
+            ]}
+            anchor={thinkingBtnRef}
+            container={bodyRef}
+            onPick={(id) => selectThinking(id as ThinkingMode)}
+            onClose={closeAndRestore(thinkingBtnRef)}
           />
         )}
         {(!tray || !foot) && apps.length > 0 && (

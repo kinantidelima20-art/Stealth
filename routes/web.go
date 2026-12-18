@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/admin"
+	adminai "app/handlers/admin/ai"
 	adminusers "app/handlers/admin/users"
 	"app/handlers/customer"
 	"app/handlers/customer/agent"
@@ -46,11 +47,29 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Middleware(access.Admin{}).Group(func(route *routing.Router) {
 			route.Get("/admin", admin.Show).Name("admin")
 			route.Get("/admin/users", adminusers.Show).Name("admin.users")
+			route.Get("/admin/ai", adminai.Show).Name("admin.ai")
+			route.Post("/admin/ai/providers", adminai.StoreProvider)
+			route.Post("/admin/ai/providers/{id}", adminai.UpdateProvider)
+			route.Post("/admin/ai/providers/{id}/toggle-active", adminai.ToggleProvider)
+			route.Post("/admin/ai/providers/{id}/test", adminai.TestProvider)
+			route.Post("/admin/ai/providers/{id}/refresh", adminai.RefreshProvider)
+			route.Post("/admin/ai/providers/{id}/delete", adminai.DestroyProvider)
+			route.Post("/admin/ai/models", adminai.StoreModel)
+			route.Post("/admin/ai/models/{id}/display-name", adminai.UpdateModelDisplayName)
+			route.Post("/admin/ai/models/{id}/thinking", adminai.UpdateModelThinking)
+			route.Post("/admin/ai/models/{id}/toggle-enabled", adminai.ToggleModel)
+			route.Post("/admin/ai/models/{id}/default", adminai.SetDefaultModel)
+			route.Post("/admin/ai/models/{id}/delete", adminai.DestroyModel)
 		})
 
 		route.Middleware(access.Customer{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", customer.Show).Name("dashboard")
 			route.Get("/agent", agent.Show).Name("agent")
+			route.Post("/agent/messages", agent.SendMessage)
+			route.Post("/agent/messages/{id}/edit", agent.EditMessage)
+			route.Post("/agent/threads/{id}/regenerate", agent.RegenerateMessage)
+			route.Post("/agent/threads/{id}/delete", agent.DestroyThread)
+			route.Get("/agent/artifacts/{id}/download", agent.DownloadArtifact)
 			route.Get("/storage", storage.Index).Name("storage")
 			route.Get("/deployments", deployments.Index).Name("deployments")
 			route.Post("/deployments/services", deployments.Store)

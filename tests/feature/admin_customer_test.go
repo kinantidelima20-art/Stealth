@@ -5,7 +5,10 @@ import (
 	"net/url"
 	"testing"
 
+	"go.laravel.com/model"
+
 	"app/database/factories"
+	"app/models"
 	"app/tests"
 )
 
@@ -27,6 +30,27 @@ func TestAdminLoginRedirectsToAdminPage(t *testing.T) {
 		AssertProp("stats.buckets", 0).
 		AssertProp("stats.services", 0)
 	client.Get("/login").AssertRedirect("/admin")
+}
+
+func TestAdminOverviewIncludesRealDailyActivity(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+	acting := client.ActingAs(&admin)
+
+	bucket := models.StorageBucket{UserID: admin.ID, Name: "photos", Bucket: "admin-photos", BucketID: "bucket-1"}
+	if err := model.Create(acting.Context(), &bucket); err != nil {
+		t.Fatal(err)
+	}
+	service := models.DeploymentService{UserID: admin.ID, Name: "api", Kind: models.DeploymentKindApp}
+	if err := model.Create(acting.Context(), &service); err != nil {
+		t.Fatal(err)
+	}
+
+	acting.Get("/admin").AssertOK().
+		AssertInertia("admin/Admin").
+		AssertProp("activity.users.59", 1).
+		AssertProp("activity.buckets.59", 1).
+		AssertProp("activity.services.59", 1)
 }
 
 func TestCustomerPageRendersForCustomer(t *testing.T) {

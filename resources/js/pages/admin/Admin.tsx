@@ -1,6 +1,8 @@
 import { Head } from '@inertiajs/react';
 import { HardDrive, Rocket, Shield, Users } from 'lucide-react';
 
+import { UsageChart } from '../../components/blocks/UsageChart';
+import type { UsageActivity } from '../../components/blocks/UsageChart';
 import AppLayout from '../../layouts/AppLayout';
 
 type Stats = {
@@ -12,6 +14,7 @@ type Stats = {
 
 type AdminProps = {
   stats?: Stats;
+  activity?: UsageActivity;
 };
 
 const CARDS = [
@@ -41,7 +44,7 @@ const CARDS = [
   },
 ] as const;
 
-export default function Admin({ stats }: AdminProps) {
+export default function Admin({ stats, activity }: AdminProps) {
   return (
     <AppLayout>
       <Head title="Admin" />
@@ -83,6 +86,14 @@ export default function Admin({ stats }: AdminProps) {
             </div>
           );
         })}
+      </section>
+
+      <section className="mt-8">
+        <UsageChart
+          title="Platform Activity"
+          description="New users, storage buckets, and canvas services across all accounts."
+          activity={activity}
+        />
       </section>
     </AppLayout>
   );
