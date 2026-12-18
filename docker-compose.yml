@@ -77,6 +77,7 @@ services:
       APP_URL: ${APP_URL:-http://nazxf.my.id}
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: '8000'
+      SERVER_BODY_TIMEOUT: '600'
       DATABASE_URL: postgres://${POSTGRES_USER:-stealth}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-stealth}
       REDIS_URL: redis://redis:6379
       INERTIA_SSR: 'true'
