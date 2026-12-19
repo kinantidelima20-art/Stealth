@@ -128,14 +128,44 @@ func LoadChatTarget(ctx context.Context, modelID int64) (ChatTarget, error) {
 	}, nil
 }
 
+type StreamOptions struct {
+	MaxOutputTokens int
+	Timeout         time.Duration
+}
+
+// LoadFallbackTarget picks the default enabled model, or the next enabled
+// model, that differs from the one that failed.
+func LoadFallbackTarget(ctx context.Context, excludeModelID int64, thinking string) (ChatTarget, error) {
+	candidates, err := model.Query[models.AIModel]().
+		WhereEq("enabled", true).
+		WhereNe("id", excludeModelID).
+		OrderByDesc("is_default").
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return ChatTarget{}, err
+	}
+	for _, candidate := range candidates {
+		target, err := LoadChatTarget(ctx, candidate.ID)
+		if err != nil {
+			continue
+		}
+		target.Thinking = EffectiveThinking(target.Model.Thinking, thinking)
+		return target, nil
+	}
+	return ChatTarget{}, ErrModelUnavailable
+}
+
 // StreamChat sends the conversation to the provider and calls onDelta for each
 // answer chunk and onThinking for each reasoning chunk. Usage is read from the
 // stream when present and estimated otherwise so every assistant message
-// records token counts.
+// records token counts. Transient 429, 5xx and connection failures are retried
+// with backoff before any response body reaches the caller.
 func StreamChat(
 	ctx context.Context,
 	target ChatTarget,
 	messages []ChatMessage,
+	options StreamOptions,
 	onDelta func(string) error,
 	onThinking func(string) error,
 ) (string, string, Usage, error) {
@@ -163,11 +193,18 @@ func StreamChat(
 		return nil
 	}
 
+	if options.MaxOutputTokens <= 0 {
+		options.MaxOutputTokens = 4096
+	}
+	if options.Timeout <= 0 {
+		options.Timeout = 5 * time.Minute
+	}
+
 	var err error
 	if target.Provider.Type == models.AIProviderAnthropic {
-		usage, err = streamAnthropic(ctx, target, messages, emit, emitThinking, usage)
+		usage, err = streamAnthropic(ctx, target, messages, options, emit, emitThinking, usage)
 	} else {
-		usage, err = streamOpenAI(ctx, target, messages, emit, emitThinking, usage)
+		usage, err = streamOpenAI(ctx, target, messages, options, emit, emitThinking, usage)
 	}
 	if err != nil {
 		return "", "", Usage{}, err
@@ -202,6 +239,7 @@ func streamOpenAI(
 	ctx context.Context,
 	target ChatTarget,
 	messages []ChatMessage,
+	options StreamOptions,
 	emit func(string) error,
 	emitThinking func(string) error,
 	usage Usage,
@@ -210,17 +248,22 @@ func streamOpenAI(
 	payloadMessages = append(payloadMessages, ChatMessage{Role: "system", Content: SystemPrompt()})
 	payloadMessages = append(payloadMessages, messages...)
 	payload := map[string]any{
-		"model":    target.Model.ModelID,
-		"messages": payloadMessages,
-		"stream":   true,
+		"model":      target.Model.ModelID,
+		"messages":   payloadMessages,
+		"stream":     true,
+		"max_tokens": options.MaxOutputTokens,
 	}
 	applyOpenAIThinking(payload, target.Model.ModelID, target.Thinking)
 
-	client := httpclient.Timeout(2 * time.Minute).AcceptJSON().JSON(payload)
+	client := httpclient.Timeout(options.Timeout).
+		AcceptJSON().
+		JSON(payload).
+		Retry(3, 500*time.Millisecond, time.Second).
+		RetryWhen(retryableProviderError)
 	if target.APIKey != "" {
 		client = client.Token(target.APIKey)
 	}
-	res, err := client.EnsureSuccessful().Stream(ctx, http.MethodPost, chatEndpoint(target.Provider.Type, target.Provider.BaseURL))
+	res, err := client.Stream(ctx, http.MethodPost, chatEndpoint(target.Provider.Type, target.Provider.BaseURL))
 	if err != nil {
 		return usage, providerError(err)
 	}
@@ -280,27 +323,30 @@ func streamAnthropic(
 	ctx context.Context,
 	target ChatTarget,
 	messages []ChatMessage,
+	options StreamOptions,
 	emit func(string) error,
 	emitThinking func(string) error,
 	usage Usage,
 ) (Usage, error) {
 	payload := map[string]any{
 		"model":      target.Model.ModelID,
-		"max_tokens": 4096,
+		"max_tokens": options.MaxOutputTokens,
 		"system":     SystemPrompt(),
 		"messages":   anthropicMessages(messages),
 		"stream":     true,
 	}
 	applyAnthropicThinking(payload, target.Thinking)
 
-	client := httpclient.Timeout(2*time.Minute).
+	client := httpclient.Timeout(options.Timeout).
 		AcceptJSON().
 		Header("anthropic-version", "2023-06-01").
-		JSON(payload)
+		JSON(payload).
+		Retry(3, 500*time.Millisecond, time.Second).
+		RetryWhen(retryableProviderError)
 	if target.APIKey != "" {
 		client = client.Header("x-api-key", target.APIKey)
 	}
-	res, err := client.EnsureSuccessful().Stream(ctx, http.MethodPost, chatEndpoint(target.Provider.Type, target.Provider.BaseURL))
+	res, err := client.Stream(ctx, http.MethodPost, chatEndpoint(target.Provider.Type, target.Provider.BaseURL))
 	if err != nil {
 		return usage, providerError(err)
 	}
@@ -397,6 +443,16 @@ func anthropicMessages(messages []ChatMessage) []ChatMessage {
 	return out
 }
 
+func retryableProviderError(err error, attempt int) bool {
+	var statusErr *httpclient.StatusError
+	if errors.As(err, &statusErr) {
+		code := statusErr.Response.Status
+		return code == http.StatusTooManyRequests || code >= 500
+	}
+	var connectionErr *httpclient.ConnectionError
+	return errors.As(err, &connectionErr)
+}
+
 func providerError(err error) error {
 	var statusErr *httpclient.StatusError
 	if errors.As(err, &statusErr) {
@@ -434,6 +490,10 @@ func estimatePromptTokens(messages []ChatMessage) int {
 	}
 	return total
 }
+
+// EstimateTokens approximates model tokens from rune count for budgets and
+// provider responses that omit usage.
+func EstimateTokens(text string) int { return estimateTokens(text) }
 
 func estimateTokens(text string) int {
 	runes := utf8.RuneCountInString(text)

@@ -4,9 +4,9 @@
 # Usage: ./scripts/deploy.sh
 #
 # Rebuilds the "app" and "ssr" images from the current working tree (committed
-# or not), recreates only those two containers, runs pending migrations, then
-# verifies that the public site answers 200 and serves a freshly built CSS
-# asset. Traefik, Postgres and Redis are left untouched.
+# or not), runs pending migrations, recreates only the app, ssr and worker
+# containers, then verifies that the public site answers 200 and serves a
+# freshly built CSS asset. Traefik, Postgres and Redis are left untouched.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -17,11 +17,14 @@ public_url="${PUBLIC_URL:-https://nazxf.my.id}"
 echo '==> Building app + ssr images'
 "${compose[@]}" build app ssr
 
+echo '==> Running database migrations'
+"${compose[@]}" run --rm --no-deps app migrate --force
+
 echo '==> Recreating app + ssr containers'
 "${compose[@]}" up -d app ssr
 
-echo '==> Running database migrations'
-"${compose[@]}" exec -T app /app/stealth migrate --force
+echo '==> Recreating worker container'
+"${compose[@]}" up -d worker
 
 echo '==> Waiting for the app container to become healthy'
 healthy=''
@@ -59,5 +62,6 @@ printf '    url:    %s\n' "$public_url"
 printf '    status: %s\n' "$status"
 printf '    css:    %s\n' "${css:-<not found>}"
 printf '    app:    %s\n' "$("${compose[@]}" ps --format '{{.Status}}' app 2>/dev/null || echo unknown)"
+printf '    worker: %s\n' "$("${compose[@]}" ps --format '{{.Status}}' worker 2>/dev/null || echo unknown)"
 
 echo '==> Deploy complete'

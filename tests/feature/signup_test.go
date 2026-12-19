@@ -76,7 +76,7 @@ func TestSignUpThrottlesPerAddress(t *testing.T) {
 			fmt.Sprintf("person%d@example.com", i),
 			"password123",
 		)).AssertRedirect("/dashboard").AssertAuthenticated()
-		client.Post("/logout", url.Values{}).AssertRedirect("/")
+		client.Post("/logout", url.Values{}).AssertRedirect("/login")
 	}
 
 	client.From("/sign-up").Post("/sign-up", signupForm(

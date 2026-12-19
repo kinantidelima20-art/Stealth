@@ -1,10 +1,11 @@
 package agent
 
 import (
+	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
-	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -17,15 +18,22 @@ import (
 )
 
 type pageQuery struct {
-	Thread int64 `json:"thread"`
+	Thread string `json:"thread"`
 }
 
-type threadRow struct {
-	ID        int64     `json:"id"`
-	Title     string    `json:"title"`
-	ModelID   int64     `json:"model_id"`
-	UpdatedAt time.Time `json:"updated_at"`
+type threadsQuery struct {
+	Page int `json:"page"`
 }
+
+type messagesQuery struct {
+	Before int64 `json:"before"`
+	Limit  int   `json:"limit"`
+}
+
+const (
+	threadPageSize  = 30
+	messagePageSize = 50
+)
 
 type modelOption struct {
 	ID           int64  `json:"id"`
@@ -36,25 +44,6 @@ type modelOption struct {
 	IsDefault    bool   `json:"is_default"`
 }
 
-type artifactRow struct {
-	ID        int64     `json:"id"`
-	MessageID int64     `json:"message_id"`
-	Kind      string    `json:"kind"`
-	Title     string    `json:"title"`
-	Content   string    `json:"content"`
-	CreatedAt time.Time `json:"created_at"`
-}
-
-type messageRow struct {
-	ID        int64         `json:"id"`
-	Role      string        `json:"role"`
-	Content   string        `json:"content"`
-	Thinking  string        `json:"thinking"`
-	ModelName string        `json:"model_name"`
-	CreatedAt time.Time     `json:"created_at"`
-	Artifacts []artifactRow `json:"artifacts"`
-}
-
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	query, err := r.Query[pageQuery]()
@@ -62,76 +51,32 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	threads, err := model.Query[models.AIThread]().
-		WhereEq("user_id", user.ID).
-		OrderByDesc("updated_at").
-		OrderByDesc("id").
-		Get(r)
+	threadRows, hasMoreThreads, err := loadThreads(r, user.ID, threadPageSize, 0)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	threadRows := make([]threadRow, 0, len(threads))
-	for _, thread := range threads {
-		threadRows = append(threadRows, threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt})
-	}
-
-	var activeThread *threadRow
+	var activeThread *aiservice.ThreadRow
 	messages := []messageRow{}
-	if query.Thread > 0 {
-		thread, err := model.Query[models.AIThread]().
-			WhereEq("id", query.Thread).
-			WhereEq("user_id", user.ID).
-			First(r)
+	hasMoreMessages := false
+	identifier := strings.TrimSpace(r.PathValue("id"))
+	if identifier == "" {
+		identifier = strings.TrimSpace(query.Thread)
+	}
+	if identifier != "" {
+		thread, err := findOwnedThread(r, user.ID, identifier)
 		if err != nil {
 			if db.IsNotFound(err) {
 				return web.Abort(http.StatusNotFound)
 			}
 			return web.Fail(err)
 		}
-		row := threadRow{ID: thread.ID, Title: thread.Title, ModelID: thread.ModelID, UpdatedAt: thread.UpdatedAt}
+		row := aiservice.ThreadRowFrom(thread)
 		activeThread = &row
 
-		savedMessages, err := model.Query[models.AIMessage]().
-			WhereEq("thread_id", thread.ID).
-			OrderBy("id").
-			Get(r)
+		messages, hasMoreMessages, err = loadMessages(r, thread.ID, 0, messagePageSize)
 		if err != nil {
 			return web.Fail(err)
-		}
-		savedArtifacts, err := model.Query[models.AIArtifact]().
-			WhereEq("thread_id", thread.ID).
-			OrderBy("id").
-			Get(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-
-		artifactsByMessage := map[int64][]artifactRow{}
-		for _, artifact := range savedArtifacts {
-			artifactsByMessage[artifact.MessageID] = append(artifactsByMessage[artifact.MessageID], artifactRow{
-				ID:        artifact.ID,
-				MessageID: artifact.MessageID,
-				Kind:      artifact.Kind,
-				Title:     artifact.Title,
-				Content:   artifact.Content,
-				CreatedAt: artifact.CreatedAt,
-			})
-		}
-		for _, message := range savedMessages {
-			artifacts := artifactsByMessage[message.ID]
-			if artifacts == nil {
-				artifacts = []artifactRow{}
-			}
-			messages = append(messages, messageRow{
-				ID:        message.ID,
-				Role:      message.Role,
-				Content:   message.Content,
-				Thinking:  message.Thinking,
-				ModelName: message.ModelName,
-				CreatedAt: message.CreatedAt,
-				Artifacts: artifacts,
-			})
 		}
 	}
 
@@ -151,11 +96,131 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("customer/Agent", inertia.Props{
-		"threads":        threadRows,
-		"activeThread":   activeThread,
-		"messages":       messages,
-		"models":         modelOptions,
-		"defaultModelId": defaultModelID,
+		"threads":         threadRows,
+		"hasMoreThreads":  hasMoreThreads,
+		"activeThread":    activeThread,
+		"messages":        messages,
+		"hasMoreMessages": hasMoreMessages,
+		"models":          modelOptions,
+		"defaultModelId":  defaultModelID,
+	})
+}
+
+func loadThreads(ctx context.Context, userID int64, limit, offset int) ([]aiservice.ThreadRow, bool, error) {
+	threads, err := model.Query[models.AIThread]().
+		WhereEq("user_id", userID).
+		OrderByDesc("updated_at").
+		OrderByDesc("id").
+		Limit(limit + 1).
+		Offset(offset).
+		Get(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	hasMore := len(threads) > limit
+	if hasMore {
+		threads = threads[:limit]
+	}
+	rows := make([]aiservice.ThreadRow, 0, len(threads))
+	for _, thread := range threads {
+		rows = append(rows, aiservice.ThreadRowFrom(thread))
+	}
+	return rows, hasMore, nil
+}
+
+func loadMessages(ctx context.Context, threadID, before int64, limit int) ([]messageRow, bool, error) {
+	if limit <= 0 || limit > 100 {
+		limit = messagePageSize
+	}
+	query := model.Query[models.AIMessage]().WhereEq("thread_id", threadID)
+	if before > 0 {
+		query = query.Where("id", "<", before)
+	}
+	saved, err := query.OrderByDesc("id").Limit(limit + 1).Get(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	hasMore := len(saved) > limit
+	if hasMore {
+		saved = saved[:limit]
+	}
+	for left, right := 0, len(saved)-1; left < right; left, right = left+1, right-1 {
+		saved[left], saved[right] = saved[right], saved[left]
+	}
+
+	ids := make([]int64, 0, len(saved))
+	for _, message := range saved {
+		ids = append(ids, message.ID)
+	}
+	artifactsByMessage := map[int64][]aiservice.ArtifactRow{}
+	if len(ids) > 0 {
+		artifacts, err := model.Query[models.AIArtifact]().
+			WhereIn("message_id", ids).
+			OrderBy("id").
+			Get(ctx)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, artifact := range artifacts {
+			artifactsByMessage[artifact.MessageID] = append(artifactsByMessage[artifact.MessageID], aiservice.ArtifactRow{
+				ID:        artifact.ID,
+				MessageID: artifact.MessageID,
+				Kind:      artifact.Kind,
+				Title:     artifact.Title,
+				Content:   artifact.Content,
+				CreatedAt: artifact.CreatedAt,
+			})
+		}
+	}
+
+	rows := make([]messageRow, 0, len(saved))
+	for _, message := range saved {
+		artifacts := artifactsByMessage[message.ID]
+		if artifacts == nil {
+			artifacts = []aiservice.ArtifactRow{}
+		}
+		rows = append(rows, aiservice.MessagePayload(message, artifacts))
+	}
+	return rows, hasMore, nil
+}
+
+func Threads(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	query, err := r.Query[threadsQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	page := query.Page
+	if page < 1 {
+		page = 1
+	}
+	rows, hasMore, err := loadThreads(r, user.ID, threadPageSize, (page-1)*threadPageSize)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{
+		"threads":  rows,
+		"has_more": hasMore,
+	})
+}
+
+func Messages(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	thread, failure := loadOwnedThread(r, user.ID)
+	if failure != nil {
+		return failure
+	}
+	query, err := r.Query[messagesQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	rows, hasMore, err := loadMessages(r, thread.ID, query.Before, query.Limit)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{
+		"messages": rows,
+		"has_more": hasMore,
 	})
 }
 
@@ -216,6 +281,9 @@ func DestroyThread(r *web.Request) *web.Response {
 	if failure != nil {
 		return failure
 	}
+	if failure := ensureThreadIdle(r, thread.ID); failure != nil {
+		return failure
+	}
 
 	if err := model.Delete(r, &thread); err != nil {
 		return web.Fail(err)
@@ -265,14 +333,11 @@ func DownloadArtifact(r *web.Request) *web.Response {
 }
 
 func loadOwnedThread(r *web.Request, userID int64) (models.AIThread, *web.Response) {
-	id, err := r.PathInt("id")
-	if err != nil {
+	identifier := strings.TrimSpace(r.PathValue("id"))
+	if identifier == "" {
 		return models.AIThread{}, respond.JSONError("Chat not found.", http.StatusNotFound)
 	}
-	thread, err := model.Query[models.AIThread]().
-		WhereEq("id", id).
-		WhereEq("user_id", userID).
-		First(r)
+	thread, err := findOwnedThread(r, userID, identifier)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return models.AIThread{}, respond.JSONError("Chat not found.", http.StatusNotFound)
@@ -280,6 +345,16 @@ func loadOwnedThread(r *web.Request, userID int64) (models.AIThread, *web.Respon
 		return models.AIThread{}, web.Fail(err)
 	}
 	return thread, nil
+}
+
+func findOwnedThread(ctx context.Context, userID int64, identifier string) (models.AIThread, error) {
+	query := model.Query[models.AIThread]().WhereEq("user_id", userID)
+	if id, err := strconv.ParseInt(identifier, 10, 64); err == nil {
+		query = query.WhereEq("id", id)
+	} else {
+		query = query.WhereEq("public_id", identifier)
+	}
+	return query.First(ctx)
 }
 
 func safeFilename(title string) string {
