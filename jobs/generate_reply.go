@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync/atomic"
@@ -16,6 +17,19 @@ import (
 	agentlog "app/services/agent"
 	aiservice "app/services/ai"
 )
+
+// userMessageData returns the canonical JSON for the user message attached
+// to start/done/error payloads, or nil when the run has none.
+func userMessageData(userMessage *aiservice.MessageRow) json.RawMessage {
+	if userMessage == nil {
+		return nil
+	}
+	raw, err := json.Marshal(userMessage)
+	if err != nil {
+		return nil
+	}
+	return raw
+}
 
 const (
 	streamLeaseDuration       = 30 * time.Second
@@ -86,20 +100,14 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		}
 	}
 
-	emit := func(name string, data any) {
-		_ = agentlog.Append(baseCtx, assistant.ID, name, data)
+	emit := func(name string, data json.RawMessage) {
+		_ = agentlog.Append(baseCtx, assistant.ID, name, json.RawMessage(data))
 	}
-	threadPayload := func() aiservice.ThreadRow {
-		return aiservice.ThreadRowFrom(thread)
+	threadPayload := func() json.RawMessage {
+		return agentlog.ThreadPayload(thread)
 	}
-	startPayload := map[string]any{
-		"thread":  threadPayload(),
-		"message": aiservice.MessagePayload(assistant, nil),
-	}
-	if userMessage != nil {
-		startPayload["user_message"] = *userMessage
-	}
-	emit("start", startPayload)
+	startData := agentlog.StartData(threadPayload(), agentlog.MessagePayload(assistant, nil), userMessageData(userMessage))
+	emit("start", startData)
 
 	if assistant.CancelRequested {
 		return j.finishCancelled(baseCtx, emit, thread, assistant, userMessage, "", "")
@@ -233,7 +241,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 			WhereEq("run_id", j.RunID).
 			WhereEq("status", streamStatusStreaming).
 			Update(baseCtx, db.Values{"model_name": assistant.ModelName, "updated_at": time.Now().UTC()})
-		emit("snapshot", map[string]any{"message": aiservice.MessagePayload(assistant, nil)})
+		emit("snapshot", agentlog.SnapshotData(agentlog.MessagePayload(assistant, nil)))
 	}
 
 	cancelRun()
@@ -315,14 +323,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		thread.UpdatedAt = now
 	}
 
-	payload := map[string]any{
-		"thread":  threadPayload(),
-		"message": aiservice.MessagePayload(assistant, artifactRows),
-	}
-	if userMessage != nil {
-		payload["user_message"] = *userMessage
-	}
-	emit("done", payload)
+	emit("done", agentlog.DoneData(threadPayload(), agentlog.MessagePayload(assistant, artifactRows), userMessageData(userMessage)))
 	return nil
 }
 
@@ -352,7 +353,7 @@ func updateFinalMessage(ctx context.Context, messageID int64, runID string, valu
 
 func (j GenerateReply) finishCancelled(
 	ctx context.Context,
-	emit func(string, any),
+	emit func(string, json.RawMessage),
 	thread models.AIThread,
 	assistant models.AIMessage,
 	userMessage *aiservice.MessageRow,
@@ -382,41 +383,27 @@ func (j GenerateReply) finishCancelled(
 	if affected == 0 {
 		return nil
 	}
-	payload := map[string]any{
-		"thread":  aiservice.ThreadRowFrom(thread),
-		"message": aiservice.MessagePayload(assistant, nil),
-	}
-	if userMessage != nil {
-		payload["user_message"] = *userMessage
-	}
-	emit("done", payload)
+	emit("done", agentlog.DoneData(agentlog.ThreadPayload(thread), agentlog.MessagePayload(assistant, nil), userMessageData(userMessage)))
 	return nil
 }
 
 func (j GenerateReply) finishError(
 	ctx context.Context,
-	emit func(string, any),
+	emit func(string, json.RawMessage),
 	thread models.AIThread,
 	assistant models.AIMessage,
 	userMessage *aiservice.MessageRow,
 	raw, thinking string,
 	cause error,
 ) error {
-	threadPayload := aiservice.ThreadRowFrom(thread)
+	threadPayload := agentlog.ThreadPayload(thread)
 	if raw == "" && thinking == "" {
 		_, _ = db.Table("ai_messages").
 			WhereEq("id", assistant.ID).
 			WhereEq("run_id", j.RunID).
 			WhereEq("status", streamStatusStreaming).
 			Delete(ctx)
-		payload := map[string]any{
-			"message": cause.Error(),
-			"thread":  threadPayload,
-		}
-		if userMessage != nil {
-			payload["user_message"] = *userMessage
-		}
-		emit("error", payload)
+		emit("error", agentlog.ErrorData(cause.Error(), threadPayload, nil, userMessageData(userMessage)))
 		return nil
 	}
 
@@ -444,14 +431,6 @@ func (j GenerateReply) finishError(
 	if affected == 0 {
 		return nil
 	}
-	payload := map[string]any{
-		"message":   cause.Error(),
-		"thread":    threadPayload,
-		"assistant": aiservice.MessagePayload(assistant, nil),
-	}
-	if userMessage != nil {
-		payload["user_message"] = *userMessage
-	}
-	emit("error", payload)
+	emit("error", agentlog.ErrorData(cause.Error(), threadPayload, agentlog.MessagePayload(assistant, nil), userMessageData(userMessage)))
 	return nil
 }

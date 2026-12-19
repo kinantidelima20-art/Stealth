@@ -8,7 +8,6 @@ import (
 
 	"app/models"
 	agentlog "app/services/agent"
-	aiservice "app/services/ai"
 )
 
 // RecoverOrphanedStreams finalizes streaming replies whose worker lease expired
@@ -54,19 +53,10 @@ func RecoverOrphanedStreams(ctx context.Context) error {
 		row.ErrorMessage = errorMessage
 		row.CancelRequested = false
 		row.LeaseExpiresAt = nil
-		threadPayload := aiservice.ThreadRowFrom(thread)
-		assistantPayload := aiservice.MessagePayload(row, nil)
-		if status == streamStatusCancelled {
-			_ = agentlog.Append(ctx, row.ID, "done", map[string]any{
-				"thread":  threadPayload,
-				"message": assistantPayload,
-			})
+		if cancelled {
+			_ = agentlog.Append(ctx, row.ID, "done", agentlog.DoneData(agentlog.ThreadPayload(thread), agentlog.MessagePayload(row, nil), nil))
 		} else {
-			_ = agentlog.Append(ctx, row.ID, "error", map[string]any{
-				"message":   errorMessage,
-				"thread":    threadPayload,
-				"assistant": assistantPayload,
-			})
+			_ = agentlog.Append(ctx, row.ID, "error", agentlog.ErrorData(errorMessage, agentlog.ThreadPayload(thread), agentlog.MessagePayload(row, nil), nil))
 		}
 	}
 	return nil

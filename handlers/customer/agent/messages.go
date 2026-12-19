@@ -414,7 +414,7 @@ func streamAssistant(r *web.Request, thread models.AIThread, assistant models.AI
 				return streamFromDatabase(r, threadID, initialThread, current, sendEvent)
 			}
 			if findErr != nil && db.IsNotFound(findErr) && time.Now().After(deadline) {
-				_ = sendEvent("error", map[string]any{"message": genericProviderFailText, "thread": initialThread})
+				_ = sendEvent("error", agentlog.ErrorData(genericProviderFailText, agentlog.ThreadPayloadFrom(initialThread), nil, nil))
 				return nil
 			}
 			if time.Now().After(deadline) {
@@ -435,7 +435,7 @@ func streamAssistant(r *web.Request, thread models.AIThread, assistant models.AI
 		current, err := model.Find[models.AIMessage](r, assistant.ID)
 		if err != nil {
 			if db.IsNotFound(err) {
-				_ = sendEvent("error", map[string]any{"message": genericProviderFailText, "thread": initialThread})
+				_ = sendEvent("error", agentlog.ErrorData(genericProviderFailText, agentlog.ThreadPayloadFrom(initialThread), nil, nil))
 				return nil
 			}
 			return err
@@ -483,7 +483,7 @@ func forwardStreamEvents(
 					events = more
 					continue
 				}
-				return sendEvent("error", map[string]any{"message": agentlog.InterruptedText, "thread": fallbackThread})
+				return sendEvent("error", agentlog.ErrorData(agentlog.InterruptedText, agentlog.ThreadPayloadFrom(fallbackThread), nil, nil))
 			}
 		}
 
@@ -520,10 +520,8 @@ func streamFromDatabase(
 	if current.Status != messageStatusStreaming {
 		return sendTerminalState(r, threadRowValue, current, sendEvent)
 	}
-	if err := sendEvent("snapshot", map[string]any{
-		"thread":  threadRowValue,
-		"message": messagePayload(current, nil),
-	}); err != nil {
+	thread := agentlog.ThreadPayloadFrom(threadRowValue)
+	if err := sendEvent("snapshot", agentlog.SnapshotWithThread(thread, agentlog.MessagePayload(current, nil))); err != nil {
 		return nil
 	}
 
@@ -536,10 +534,7 @@ func streamFromDatabase(
 		reloaded, err := model.Find[models.AIMessage](r, current.ID)
 		if err != nil {
 			if db.IsNotFound(err) {
-				_ = sendEvent("error", map[string]any{
-					"message": agentlog.InterruptedText,
-					"thread":  threadRowValue,
-				})
+				_ = sendEvent("error", agentlog.ErrorData(agentlog.InterruptedText, thread, nil, nil))
 				return nil
 			}
 			if r.Context().Err() != nil {
@@ -569,9 +564,7 @@ func streamFromDatabase(
 						return nil
 					}
 				}
-			} else if err := sendEvent("snapshot", map[string]any{
-				"message": messagePayload(current, nil),
-			}); err != nil {
+			} else if err := sendEvent("snapshot", agentlog.SnapshotData(agentlog.MessagePayload(current, nil))); err != nil {
 				return nil
 			}
 			lastContent = current.Content
@@ -596,31 +589,22 @@ func sendTerminalState(r *web.Request, threadRowValue aiservice.ThreadRow, curre
 	if storedThread, err := model.Find[models.AIThread](r, current.ThreadID); err == nil {
 		threadRowValue = aiservice.ThreadRowFrom(storedThread)
 	}
+	thread := agentlog.ThreadPayloadFrom(threadRowValue)
 	switch current.Status {
 	case messageStatusDone:
 		artifacts, err := artifactsForMessage(r, current.ID)
 		if err != nil {
 			return err
 		}
-		return sendEvent("done", map[string]any{
-			"thread":  threadRowValue,
-			"message": messagePayload(current, artifacts),
-		})
+		return sendEvent("done", agentlog.DoneData(thread, agentlog.MessagePayload(current, artifacts), nil))
 	case messageStatusCancelled:
-		return sendEvent("done", map[string]any{
-			"thread":  threadRowValue,
-			"message": messagePayload(current, nil),
-		})
+		return sendEvent("done", agentlog.DoneData(thread, agentlog.MessagePayload(current, nil), nil))
 	case messageStatusError:
 		message := current.ErrorMessage
 		if message == "" {
 			message = agentlog.InterruptedText
 		}
-		return sendEvent("error", map[string]any{
-			"message":   message,
-			"thread":    threadRowValue,
-			"assistant": messagePayload(current, nil),
-		})
+		return sendEvent("error", agentlog.ErrorData(message, thread, agentlog.MessagePayload(current, nil), nil))
 	}
 	return nil
 }
@@ -676,10 +660,7 @@ func StopThread(r *web.Request) *web.Response {
 		active.CancelRequested = false
 		active.LeaseExpiresAt = nil
 		threadRowValue := aiservice.ThreadRowFrom(thread)
-		_ = agentlog.Append(r, active.ID, "done", map[string]any{
-			"thread":  threadRowValue,
-			"message": messagePayload(*active, nil),
-		})
+		_ = agentlog.Append(r, active.ID, "done", agentlog.DoneData(agentlog.ThreadPayloadFrom(threadRowValue), agentlog.MessagePayload(*active, nil), nil))
 		return web.JSON(map[string]any{"ok": true})
 	}
 	if _, err := db.Table("ai_messages").
@@ -752,13 +733,6 @@ func artifactsForMessage(ctx context.Context, messageID int64) ([]aiservice.Arti
 		})
 	}
 	return rows, nil
-}
-
-func messagePayload(message models.AIMessage, artifacts []aiservice.ArtifactRow) aiservice.MessageRow {
-	if artifacts == nil {
-		artifacts = []aiservice.ArtifactRow{}
-	}
-	return aiservice.MessagePayload(message, artifacts)
 }
 
 func newRunID() (string, error) {
