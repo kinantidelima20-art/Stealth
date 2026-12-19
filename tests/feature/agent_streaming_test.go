@@ -17,6 +17,7 @@ import (
 	"app/database/factories"
 	"app/jobs"
 	"app/models"
+	agentlog "app/services/agent"
 	aiservice "app/services/ai"
 	"app/tests"
 )
@@ -158,7 +159,7 @@ func TestAgentRecoversOrphanedStreams(t *testing.T) {
 	if reloadedCancel.Status != models.AIMessageStatusCancelled || reloadedCancel.CancelRequested {
 		t.Fatalf("unexpected recovered cancelled message: %+v", reloadedCancel)
 	}
-	events, err := aiservice.StreamEvents(acting.Context(), errored.ID, 0)
+	events, err := agentlog.Events(acting.Context(), errored.ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

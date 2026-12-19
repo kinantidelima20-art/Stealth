@@ -1,4 +1,4 @@
-package ai
+package agent
 
 import (
 	"context"
@@ -13,33 +13,27 @@ import (
 
 const streamLogTTL = 30 * time.Minute
 
-type StreamEvent struct {
-	Name string `json:"name"`
-	Data string `json:"data"`
-}
-
 var memoryStreamLog = struct {
 	sync.RWMutex
-	events map[int64][]StreamEvent
-}{events: map[int64][]StreamEvent{}}
+	events map[int64][]Event
+}{events: map[int64][]Event{}}
 
-// AppendStreamEvent records one SSE event for a streaming assistant message.
-// Production uses a Redis list shared by the web and worker containers; tests
-// and sync queues keep the log in process memory.
-func AppendStreamEvent(ctx context.Context, messageID int64, name string, data any) error {
+// Append records one reply-generation event for a streaming assistant
+// message. Production uses a Redis list shared by the web and worker
+// containers; tests and sync queues keep the log in process memory.
+func Append(ctx context.Context, messageID int64, name string, data any) error {
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return err
 	}
-	event := StreamEvent{Name: name, Data: string(raw)}
 	if streamMemoryOnly(ctx) {
 		memoryStreamLog.Lock()
-		memoryStreamLog.events[messageID] = append(memoryStreamLog.events[messageID], event)
+		memoryStreamLog.events[messageID] = append(memoryStreamLog.events[messageID], Event{Name: name, Data: raw})
 		memoryStreamLog.Unlock()
 		return nil
 	}
 
-	stored, err := json.Marshal(event)
+	stored, err := json.Marshal(Event{Name: name, Data: raw})
 	if err != nil {
 		return err
 	}
@@ -52,8 +46,8 @@ func AppendStreamEvent(ctx context.Context, messageID int64, name string, data a
 	return nil
 }
 
-// StreamEvents returns events recorded at or after index from.
-func StreamEvents(ctx context.Context, messageID int64, from int) ([]StreamEvent, error) {
+// Events returns the events recorded at or after index from.
+func Events(ctx context.Context, messageID int64, from int) ([]Event, error) {
 	if streamMemoryOnly(ctx) {
 		memoryStreamLog.RLock()
 		events := memoryStreamLog.events[messageID]
@@ -64,7 +58,7 @@ func StreamEvents(ctx context.Context, messageID int64, from int) ([]StreamEvent
 			memoryStreamLog.RUnlock()
 			return nil, nil
 		}
-		out := append([]StreamEvent(nil), events[from:]...)
+		out := append([]Event(nil), events[from:]...)
 		memoryStreamLog.RUnlock()
 		return out, nil
 	}
@@ -73,9 +67,9 @@ func StreamEvents(ctx context.Context, messageID int64, from int) ([]StreamEvent
 	if err != nil {
 		return nil, err
 	}
-	out := make([]StreamEvent, 0, len(raw))
+	out := make([]Event, 0, len(raw))
 	for _, item := range raw {
-		var event StreamEvent
+		var event Event
 		if err := json.Unmarshal([]byte(item), &event); err != nil {
 			continue
 		}

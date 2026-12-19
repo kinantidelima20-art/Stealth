@@ -13,6 +13,7 @@ import (
 
 	"app/models"
 	"app/services"
+	agentlog "app/services/agent"
 	aiservice "app/services/ai"
 )
 
@@ -87,7 +88,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 	}
 
 	emit := func(name string, data any) {
-		_ = aiservice.AppendStreamEvent(baseCtx, assistant.ID, name, data)
+		_ = agentlog.Append(baseCtx, assistant.ID, name, data)
 	}
 	threadPayload := func() aiservice.ThreadRow {
 		return aiservice.ThreadRowFrom(thread)
@@ -208,13 +209,13 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		raw, returnedThinking, usage, streamErr = aiservice.StreamChat(runCtx, target, history, streamOptions,
 			func(delta string) error {
 				rawContent.WriteString(delta)
-				_ = aiservice.AppendStreamEvent(baseCtx, assistant.ID, "token", map[string]string{"text": delta})
+				_ = agentlog.Append(baseCtx, assistant.ID, "token", map[string]string{"text": delta})
 				persistPartial()
 				return nil
 			},
 			func(delta string) error {
 				thinking.WriteString(delta)
-				_ = aiservice.AppendStreamEvent(baseCtx, assistant.ID, "thinking", map[string]string{"text": delta})
+				_ = agentlog.Append(baseCtx, assistant.ID, "thinking", map[string]string{"text": delta})
 				persistPartial()
 				return nil
 			},

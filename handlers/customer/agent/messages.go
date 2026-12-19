@@ -21,6 +21,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/services"
+	agentlog "app/services/agent"
 	aiservice "app/services/ai"
 )
 
@@ -406,7 +407,7 @@ func streamAssistant(r *web.Request, thread models.AIThread, assistant models.AI
 
 		deadline := time.Now().Add(streamLogWait)
 		for {
-			events, err := aiservice.StreamEvents(r, assistant.ID, 0)
+			events, err := agentlog.Events(r, assistant.ID, 0)
 			if err == nil && len(events) > 0 {
 				return forwardStreamEvents(r, assistant.ID, initialThread, 0, events, sendEvent)
 			}
@@ -450,7 +451,7 @@ func forwardStreamEvents(
 	messageID int64,
 	fallbackThread aiservice.ThreadRow,
 	index int,
-	events []aiservice.StreamEvent,
+	events []agentlog.Event,
 	sendEvent func(string, any) error,
 ) error {
 	lastDBCheck := time.Now()
@@ -471,7 +472,7 @@ func forwardStreamEvents(
 			lastDBCheck = time.Now()
 			current, err := model.Find[models.AIMessage](r, messageID)
 			if err == nil && current.Status != messageStatusStreaming {
-				more, logErr := aiservice.StreamEvents(r, messageID, index)
+				more, logErr := agentlog.Events(r, messageID, index)
 				if logErr == nil && len(more) > 0 {
 					events = more
 					continue
@@ -479,7 +480,7 @@ func forwardStreamEvents(
 				return sendTerminalState(r, fallbackThread, current, sendEvent)
 			}
 			if err != nil && db.IsNotFound(err) {
-				more, logErr := aiservice.StreamEvents(r, messageID, index)
+				more, logErr := agentlog.Events(r, messageID, index)
 				if logErr == nil && len(more) > 0 {
 					events = more
 					continue
@@ -495,7 +496,7 @@ func forwardStreamEvents(
 			return nil
 		case <-timer.C:
 		}
-		next, err := aiservice.StreamEvents(r, messageID, index)
+		next, err := agentlog.Events(r, messageID, index)
 		if err != nil {
 			current, findErr := model.Find[models.AIMessage](r, messageID)
 			if findErr == nil {
@@ -655,7 +656,7 @@ func StreamThread(r *web.Request) *web.Response {
 		sendEvent := func(name string, data any) error {
 			return send(web.Event{Name: name, Data: data})
 		}
-		events, err := aiservice.StreamEvents(r, assistant.ID, 0)
+		events, err := agentlog.Events(r, assistant.ID, 0)
 		if err == nil && len(events) > 0 {
 			return forwardStreamEvents(r, assistant.ID, threadRowValue, 0, events, sendEvent)
 		}
@@ -695,7 +696,7 @@ func StopThread(r *web.Request) *web.Response {
 		active.CancelRequested = false
 		active.LeaseExpiresAt = nil
 		threadRowValue := aiservice.ThreadRowFrom(thread)
-		_ = aiservice.AppendStreamEvent(r, active.ID, "done", map[string]any{
+		_ = agentlog.Append(r, active.ID, "done", map[string]any{
 			"thread":  threadRowValue,
 			"message": messagePayload(*active, nil),
 		})

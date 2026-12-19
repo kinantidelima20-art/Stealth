@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	agentlog "app/services/agent"
 	aiservice "app/services/ai"
 )
 
@@ -70,12 +71,12 @@ func RecoverOrphanedStreams(ctx context.Context) error {
 		threadPayload := aiservice.ThreadRowFrom(thread)
 		assistantPayload := aiservice.MessagePayload(row, nil)
 		if status == streamStatusCancelled {
-			_ = aiservice.AppendStreamEvent(ctx, row.ID, "done", map[string]any{
+			_ = agentlog.Append(ctx, row.ID, "done", map[string]any{
 				"thread":  threadPayload,
 				"message": assistantPayload,
 			})
 		} else {
-			_ = aiservice.AppendStreamEvent(ctx, row.ID, "error", map[string]any{
+			_ = agentlog.Append(ctx, row.ID, "error", map[string]any{
 				"message":   errorMessage,
 				"thread":    threadPayload,
 				"assistant": assistantPayload,
