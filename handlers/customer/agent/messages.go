@@ -40,7 +40,6 @@ const (
 	streamPollInterval      = 100 * time.Millisecond
 	streamLogPollInterval   = 80 * time.Millisecond
 	streamLogWait           = 1500 * time.Millisecond
-	streamPickupLease       = 5 * time.Minute
 	genericProviderFailText = "The model request failed."
 )
 
@@ -362,7 +361,7 @@ func startGeneration(r *web.Request, thread models.AIThread, target aiservice.Ch
 	if err != nil {
 		return web.Fail(err)
 	}
-	lease := time.Now().UTC().Add(streamPickupLease)
+	lease := time.Now().UTC().Add(agentlog.PickupLease)
 	assistant := models.AIMessage{
 		ThreadID:       thread.ID,
 		Role:           "assistant",

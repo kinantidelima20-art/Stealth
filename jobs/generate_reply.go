@@ -32,14 +32,9 @@ func userMessageData(userMessage *aiservice.MessageRow) json.RawMessage {
 }
 
 const (
-	streamLeaseDuration       = 30 * time.Second
 	streamLeaseRenewInterval  = 5 * time.Second
 	streamCancelPollInterval  = 400 * time.Millisecond
 	streamSnapshotInterval    = 500 * time.Millisecond
-	streamStatusStreaming     = models.AIMessageStatusStreaming
-	streamStatusDone          = models.AIMessageStatusDone
-	streamStatusError         = models.AIMessageStatusError
-	streamStatusCancelled     = models.AIMessageStatusCancelled
 	unavailableModelMessage   = "The selected model is unavailable."
 	responseSaveFailedMessage = "Could not save the response."
 )
@@ -69,7 +64,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		}
 		return err
 	}
-	if assistant.Role != "assistant" || assistant.Status != streamStatusStreaming || assistant.RunID != j.RunID {
+	if assistant.Role != "assistant" || assistant.Status != models.AIMessageStatusStreaming || assistant.RunID != j.RunID {
 		return nil
 	}
 
@@ -82,11 +77,11 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 	}
 
 	now := time.Now().UTC()
-	lease := now.Add(streamLeaseDuration)
+	lease := now.Add(agentlog.LeaseDuration)
 	if _, err := db.Table("ai_messages").
 		WhereEq("id", assistant.ID).
 		WhereEq("run_id", j.RunID).
-		WhereEq("status", streamStatusStreaming).
+		WhereEq("status", models.AIMessageStatusStreaming).
 		Update(baseCtx, db.Values{"lease_expires_at": lease}); err != nil {
 		return err
 	}
@@ -123,7 +118,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		_, _ = db.Table("ai_messages").
 			WhereEq("id", assistant.ID).
 			WhereEq("run_id", j.RunID).
-			WhereEq("status", streamStatusStreaming).
+			WhereEq("status", models.AIMessageStatusStreaming).
 			Update(baseCtx, db.Values{
 				"content":     rawContent.String(),
 				"raw_content": rawContent.String(),
@@ -183,7 +178,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 				}
 				continue
 			}
-			if current.RunID != j.RunID || current.Status != streamStatusStreaming {
+			if current.RunID != j.RunID || current.Status != models.AIMessageStatusStreaming {
 				lostOwnership.Store(true)
 				cancelRun()
 				return
@@ -195,11 +190,11 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 			}
 			if time.Since(lastRenew) >= streamLeaseRenewInterval {
 				lastRenew = time.Now()
-				nextLease := lastRenew.Add(streamLeaseDuration)
+				nextLease := lastRenew.Add(agentlog.LeaseDuration)
 				_, _ = db.Table("ai_messages").
 					WhereEq("id", assistant.ID).
 					WhereEq("run_id", j.RunID).
-					WhereEq("status", streamStatusStreaming).
+					WhereEq("status", models.AIMessageStatusStreaming).
 					Update(baseCtx, db.Values{"lease_expires_at": nextLease})
 			}
 		}
@@ -239,7 +234,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		_, _ = db.Table("ai_messages").
 			WhereEq("id", assistant.ID).
 			WhereEq("run_id", j.RunID).
-			WhereEq("status", streamStatusStreaming).
+			WhereEq("status", models.AIMessageStatusStreaming).
 			Update(baseCtx, db.Values{"model_name": assistant.ModelName, "updated_at": time.Now().UTC()})
 		emit("snapshot", agentlog.SnapshotData(agentlog.MessagePayload(assistant, nil)))
 	}
@@ -289,7 +284,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 	assistant.Content = display
 	assistant.RawContent = raw
 	assistant.Thinking = returnedThinking
-	assistant.Status = streamStatusDone
+	assistant.Status = models.AIMessageStatusDone
 	assistant.ErrorMessage = ""
 	assistant.CancelRequested = false
 	assistant.LeaseExpiresAt = nil
@@ -300,7 +295,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		"content":           assistant.Content,
 		"raw_content":       assistant.RawContent,
 		"thinking":          assistant.Thinking,
-		"status":            streamStatusDone,
+		"status":            models.AIMessageStatusDone,
 		"error_message":     "",
 		"cancel_requested":  false,
 		"lease_expires_at":  nil,
@@ -347,7 +342,7 @@ func updateFinalMessage(ctx context.Context, messageID int64, runID string, valu
 	return db.Table("ai_messages").
 		WhereEq("id", messageID).
 		WhereEq("run_id", runID).
-		WhereEq("status", streamStatusStreaming).
+		WhereEq("status", models.AIMessageStatusStreaming).
 		Update(ctx, values)
 }
 
@@ -363,7 +358,7 @@ func (j GenerateReply) finishCancelled(
 	assistant.Content = raw
 	assistant.RawContent = raw
 	assistant.Thinking = thinking
-	assistant.Status = streamStatusCancelled
+	assistant.Status = models.AIMessageStatusCancelled
 	assistant.ErrorMessage = ""
 	assistant.CancelRequested = false
 	assistant.LeaseExpiresAt = nil
@@ -371,7 +366,7 @@ func (j GenerateReply) finishCancelled(
 		"content":          raw,
 		"raw_content":      raw,
 		"thinking":         thinking,
-		"status":           streamStatusCancelled,
+		"status":           models.AIMessageStatusCancelled,
 		"error_message":    "",
 		"cancel_requested": false,
 		"lease_expires_at": nil,
@@ -401,7 +396,7 @@ func (j GenerateReply) finishError(
 		_, _ = db.Table("ai_messages").
 			WhereEq("id", assistant.ID).
 			WhereEq("run_id", j.RunID).
-			WhereEq("status", streamStatusStreaming).
+			WhereEq("status", models.AIMessageStatusStreaming).
 			Delete(ctx)
 		emit("error", agentlog.ErrorData(cause.Error(), threadPayload, nil, userMessageData(userMessage)))
 		return nil
@@ -411,7 +406,7 @@ func (j GenerateReply) finishError(
 	assistant.Content = raw
 	assistant.RawContent = raw
 	assistant.Thinking = thinking
-	assistant.Status = streamStatusError
+	assistant.Status = models.AIMessageStatusError
 	assistant.ErrorMessage = cause.Error()
 	assistant.CancelRequested = false
 	assistant.LeaseExpiresAt = nil
@@ -419,7 +414,7 @@ func (j GenerateReply) finishError(
 		"content":          raw,
 		"raw_content":      raw,
 		"thinking":         thinking,
-		"status":           streamStatusError,
+		"status":           models.AIMessageStatusError,
 		"error_message":    cause.Error(),
 		"cancel_requested": false,
 		"lease_expires_at": nil,
