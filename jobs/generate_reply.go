@@ -26,7 +26,6 @@ const (
 	streamStatusDone          = models.AIMessageStatusDone
 	streamStatusError         = models.AIMessageStatusError
 	streamStatusCancelled     = models.AIMessageStatusCancelled
-	interruptedResponseText   = "The response was interrupted."
 	unavailableModelMessage   = "The selected model is unavailable."
 	responseSaveFailedMessage = "Could not save the response."
 )
@@ -247,7 +246,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 	}
 	if streamErr != nil {
 		if ctx.Err() != nil && !userCancelled.Load() {
-			streamErr = errors.New(interruptedResponseText)
+			streamErr = errors.New(agentlog.InterruptedText)
 		}
 		return j.finishError(baseCtx, emit, thread, assistant, userMessage, rawContent.String(), thinking.String(), streamErr)
 	}

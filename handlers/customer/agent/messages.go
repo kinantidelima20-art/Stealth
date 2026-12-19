@@ -40,9 +40,7 @@ const (
 	streamPollInterval      = 100 * time.Millisecond
 	streamLogPollInterval   = 80 * time.Millisecond
 	streamLogWait           = 1500 * time.Millisecond
-	streamStaleAfter        = 5 * time.Minute
 	streamPickupLease       = 5 * time.Minute
-	streamInterruptedText   = "The response was interrupted."
 	genericProviderFailText = "The model request failed."
 )
 
@@ -485,7 +483,7 @@ func forwardStreamEvents(
 					events = more
 					continue
 				}
-				return sendEvent("error", map[string]any{"message": streamInterruptedText, "thread": fallbackThread})
+				return sendEvent("error", map[string]any{"message": agentlog.InterruptedText, "thread": fallbackThread})
 			}
 		}
 
@@ -539,7 +537,7 @@ func streamFromDatabase(
 		if err != nil {
 			if db.IsNotFound(err) {
 				_ = sendEvent("error", map[string]any{
-					"message": streamInterruptedText,
+					"message": agentlog.InterruptedText,
 					"thread":  threadRowValue,
 				})
 				return nil
@@ -552,18 +550,9 @@ func streamFromDatabase(
 		current = reloaded
 		if current.Status == messageStatusStreaming && streamIsStale(current, time.Now().UTC()) {
 			now := time.Now().UTC()
-			_, _ = db.Table("ai_messages").
-				WhereEq("id", current.ID).
-				WhereEq("status", messageStatusStreaming).
-				Update(r, db.Values{
-					"status":           messageStatusError,
-					"error_message":    streamInterruptedText,
-					"cancel_requested": false,
-					"lease_expires_at": nil,
-					"updated_at":       now,
-				})
+			_, _ = agentlog.Terminalize(r, current.ID, now, false)
 			current.Status = messageStatusError
-			current.ErrorMessage = streamInterruptedText
+			current.ErrorMessage = agentlog.InterruptedText
 			current.LeaseExpiresAt = nil
 		}
 		if current.Content != lastContent || current.Thinking != lastThinking {
@@ -625,7 +614,7 @@ func sendTerminalState(r *web.Request, threadRowValue aiservice.ThreadRow, curre
 	case messageStatusError:
 		message := current.ErrorMessage
 		if message == "" {
-			message = streamInterruptedText
+			message = agentlog.InterruptedText
 		}
 		return sendEvent("error", map[string]any{
 			"message":   message,
@@ -679,16 +668,7 @@ func StopThread(r *web.Request) *web.Response {
 	}
 	now := time.Now().UTC()
 	if active.RunID == "" || streamIsStale(*active, now) {
-		if _, err := db.Table("ai_messages").
-			WhereEq("id", active.ID).
-			WhereEq("status", messageStatusStreaming).
-			Update(r, db.Values{
-				"status":           messageStatusCancelled,
-				"error_message":    "",
-				"cancel_requested": false,
-				"lease_expires_at": nil,
-				"updated_at":       now,
-			}); err != nil {
+		if _, err := agentlog.Terminalize(r, active.ID, now, true); err != nil {
 			return web.Fail(err)
 		}
 		active.Status = messageStatusCancelled
@@ -724,17 +704,7 @@ func ensureThreadIdle(r *web.Request, threadID int64) *web.Response {
 	}
 	now := time.Now().UTC()
 	if streamIsStale(*active, now) {
-		_, err := db.Table("ai_messages").
-			WhereEq("id", active.ID).
-			WhereEq("status", messageStatusStreaming).
-			Update(r, db.Values{
-				"status":           messageStatusError,
-				"error_message":    streamInterruptedText,
-				"cancel_requested": false,
-				"lease_expires_at": nil,
-				"updated_at":       now,
-			})
-		if err != nil {
+		if _, err := agentlog.Terminalize(r, active.ID, now, false); err != nil {
 			return web.Fail(err)
 		}
 		return nil
@@ -743,10 +713,7 @@ func ensureThreadIdle(r *web.Request, threadID int64) *web.Response {
 }
 
 func streamIsStale(message models.AIMessage, now time.Time) bool {
-	if message.LeaseExpiresAt != nil {
-		return !message.LeaseExpiresAt.After(now)
-	}
-	return now.Sub(message.UpdatedAt) > streamStaleAfter
+	return agentlog.IsStale(message, now)
 }
 
 func streamingAssistant(ctx context.Context, threadID int64) (*models.AIMessage, error) {

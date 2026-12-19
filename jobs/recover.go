@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -32,32 +31,19 @@ func RecoverOrphanedStreams(ctx context.Context) error {
 			continue
 		}
 
-		status := streamStatusError
-		errorMessage := interruptedResponseText
-		if row.CancelRequested {
-			status = streamStatusCancelled
-			errorMessage = ""
-		}
-		query := db.Table("ai_messages").
-			WhereEq("id", row.ID).
-			WhereEq("status", streamStatusStreaming)
-		if row.LeaseExpiresAt != nil {
-			query = query.Where("lease_expires_at", "<=", now)
-		} else {
-			query = query.WhereNull("lease_expires_at").Where("updated_at", "<=", now.Add(-5*time.Minute))
-		}
-		affected, err := query.Update(ctx, db.Values{
-			"status":           status,
-			"error_message":    errorMessage,
-			"cancel_requested": false,
-			"lease_expires_at": nil,
-			"updated_at":       now,
-		})
+		cancelled := row.CancelRequested
+		affected, err := agentlog.Terminalize(ctx, row.ID, now, cancelled)
 		if err != nil {
 			return err
 		}
 		if affected == 0 {
 			continue
+		}
+		status := models.AIMessageStatusError
+		errorMessage := agentlog.InterruptedText
+		if cancelled {
+			status = models.AIMessageStatusCancelled
+			errorMessage = ""
 		}
 
 		thread, err := model.Find[models.AIThread](ctx, row.ThreadID)
