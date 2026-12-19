@@ -50,7 +50,7 @@ marked.use({
         `<pre><code class="${className}">${highlighted}</code></pre></div>`
       );
     },
-    link({ href, title, tokens, text }) {
+    link({ href, title, tokens }) {
       const safe = safeMarkdownURL(href);
       const label = this.parser.parseInline(tokens);
       if (!safe) return label;
