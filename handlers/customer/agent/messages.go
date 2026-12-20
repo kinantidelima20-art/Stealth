@@ -133,7 +133,7 @@ func SendMessage(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return startGeneration(r, thread, target, userMessage.ID)
+	return startGeneration(r, thread, target, userMessage.ID, 0)
 }
 
 func RegenerateMessage(r *web.Request) *web.Response {
@@ -179,13 +179,13 @@ func RegenerateMessage(r *web.Request) *web.Response {
 	if failure := ensureAgentLimits(r, user.ID); failure != nil {
 		return failure
 	}
+
+	var replacedID int64
 	if last.Role == "assistant" {
-		if err := model.Delete(r, &last); err != nil {
-			return web.Fail(err)
-		}
+		replacedID = last.ID
 	}
 
-	return startGeneration(r, thread, target, 0)
+	return startGeneration(r, thread, target, 0, replacedID)
 }
 
 func EditMessage(r *web.Request) *web.Response {
@@ -235,17 +235,27 @@ func EditMessage(r *web.Request) *web.Response {
 	message.Content = content
 	message.RawContent = content
 	message.Attachments = ""
-	if err := model.Save(r, &message); err != nil {
-		return web.Fail(err)
-	}
-	if _, err := model.Query[models.AIMessage]().
-		WhereEq("thread_id", thread.ID).
-		Where("id", ">", message.ID).
-		Delete(r); err != nil {
+
+	var assistant models.AIMessage
+	var job jobs.GenerateReply
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Save(ctx, &message); err != nil {
+			return err
+		}
+		if _, err := model.Query[models.AIMessage]().
+			WhereEq("thread_id", thread.ID).
+			Where("id", ">", message.ID).
+			Delete(ctx); err != nil {
+			return err
+		}
+		assistant, job, err = newGeneration(ctx, thread, target, message.ID, 0)
+		return err
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	return startGeneration(r, thread, target, message.ID)
+	return dispatchGeneration(r, thread, assistant, job, 0)
 }
 
 func ensureAgentLimits(r *web.Request, userID int64) *web.Response {
@@ -356,10 +366,25 @@ func resolveThreadTarget(r *web.Request, modelID, threadModelID int64, thinking 
 	return target, nil
 }
 
-func startGeneration(r *web.Request, thread models.AIThread, target aiservice.ChatTarget, userMessageID int64) *web.Response {
+func startGeneration(r *web.Request, thread models.AIThread, target aiservice.ChatTarget, userMessageID, replacedMessageID int64) *web.Response {
+	assistant, job, err := newGeneration(r, thread, target, userMessageID, replacedMessageID)
+	if err != nil {
+		if failure := ensureThreadIdle(r, thread.ID); failure != nil {
+			return failure
+		}
+		return web.Fail(err)
+	}
+
+	return dispatchGeneration(r, thread, assistant, job, replacedMessageID)
+}
+
+// newGeneration records the assistant message that will stream the reply. The
+// caller may run it inside a transaction so the message commits with the rest
+// of the thread change.
+func newGeneration(ctx context.Context, thread models.AIThread, target aiservice.ChatTarget, userMessageID, historyBeforeID int64) (models.AIMessage, jobs.GenerateReply, error) {
 	runID, err := newRunID()
 	if err != nil {
-		return web.Fail(err)
+		return models.AIMessage{}, jobs.GenerateReply{}, err
 	}
 	lease := time.Now().UTC().Add(agentlog.PickupLease)
 	assistant := models.AIMessage{
@@ -370,25 +395,31 @@ func startGeneration(r *web.Request, thread models.AIThread, target aiservice.Ch
 		RunID:          runID,
 		LeaseExpiresAt: &lease,
 	}
-	if err := model.Create(r, &assistant); err != nil {
-		if failure := ensureThreadIdle(r, thread.ID); failure != nil {
-			return failure
-		}
-		return web.Fail(err)
+	if err := model.Create(ctx, &assistant); err != nil {
+		return models.AIMessage{}, jobs.GenerateReply{}, err
 	}
 
+	return assistant, jobs.GenerateReply{
+		MessageID:       assistant.ID,
+		ThreadID:        thread.ID,
+		ModelID:         target.Model.ID,
+		Thinking:        target.Thinking,
+		RunID:           runID,
+		UserMessageID:   userMessageID,
+		HistoryBeforeID: historyBeforeID,
+	}, nil
+}
+
+func dispatchGeneration(r *web.Request, thread models.AIThread, assistant models.AIMessage, job jobs.GenerateReply, replacedMessageID int64) *web.Response {
 	dispatchCtx := context.WithoutCancel(r)
-	job := jobs.GenerateReply{
-		MessageID:     assistant.ID,
-		ThreadID:      thread.ID,
-		ModelID:       target.Model.ID,
-		Thinking:      target.Thinking,
-		RunID:         runID,
-		UserMessageID: userMessageID,
-	}
 	if _, err := queue.Dispatch(dispatchCtx, job); err != nil {
 		_, _ = db.Table("ai_messages").WhereEq("id", assistant.ID).Delete(dispatchCtx)
 		return web.Fail(err)
+	}
+	// The old reply stays readable until its replacement is queued, so a
+	// failed dispatch never leaves the thread without an answer.
+	if replacedMessageID > 0 {
+		_, _ = db.Table("ai_messages").WhereEq("id", replacedMessageID).Delete(dispatchCtx)
 	}
 	return streamAssistant(r, thread, assistant)
 }

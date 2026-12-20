@@ -42,12 +42,13 @@ const (
 // GenerateReply streams one assistant reply in the background and records its
 // events in the shared stream log while snapshotting progress to the database.
 type GenerateReply struct {
-	MessageID     int64  `json:"message_id"`
-	ThreadID      int64  `json:"thread_id"`
-	ModelID       int64  `json:"model_id"`
-	Thinking      string `json:"thinking"`
-	RunID         string `json:"run_id"`
-	UserMessageID int64  `json:"user_message_id"`
+	MessageID       int64  `json:"message_id"`
+	ThreadID        int64  `json:"thread_id"`
+	ModelID         int64  `json:"model_id"`
+	Thinking        string `json:"thinking"`
+	RunID           string `json:"run_id"`
+	UserMessageID   int64  `json:"user_message_id"`
+	HistoryBeforeID int64  `json:"history_before_id"`
 }
 
 func (GenerateReply) JobOptions() queue.Options {
@@ -132,7 +133,11 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		return j.finishError(baseCtx, emit, thread, assistant, userMessage, "", "", err)
 	}
 
-	history, err := aiservice.LoadThreadHistory(baseCtx, thread.ID, assistant.ID)
+	historyBeforeID := assistant.ID
+	if j.HistoryBeforeID > 0 {
+		historyBeforeID = j.HistoryBeforeID
+	}
+	history, err := aiservice.LoadThreadHistory(baseCtx, thread.ID, historyBeforeID)
 	if err != nil {
 		return j.finishError(baseCtx, emit, thread, assistant, userMessage, "", "", errors.New("Could not load the conversation."))
 	}

@@ -310,6 +310,41 @@ func TestAgentAppliesModelThinkingAndUserOverride(t *testing.T) {
 	}
 }
 
+func TestAgentClampsMaxThinkingToHighestEffort(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	providerID := createAIProvider(t, acting, models.AIProviderOpenAI, "http://llm.internal.test/v1", "sk-local", true)
+	modelID := createAIModel(t, acting, providerID, "qwen3:32b", "Qwen 3", true, true)
+
+	body := sseEvent(map[string]any{
+		"choices": []map[string]any{{"delta": map[string]string{"content": "OK"}}},
+	}) + "data: [DONE]\n\n"
+	fake := httpclienttest.New(acting).
+		PreventStrayRequests().
+		Respond("llm.internal.test/v1/chat/completions", httpclienttest.Text(body).WithHeader("Content-Type", "text/event-stream"))
+
+	acting.PostJSON("/agent/messages", map[string]any{
+		"model_id": modelID,
+		"content":  "Think hard",
+		"thinking": "max",
+	}).AssertOK()
+
+	fake.AssertSent(func(req *httpclienttest.Request) bool {
+		data, err := req.JSON[map[string]any]()
+		if err != nil {
+			return false
+		}
+		if data["reasoning_effort"] != "high" {
+			return false
+		}
+		_, toggle := data["thinking"]
+
+		return !toggle && req.Header.Get("Authorization") == "Bearer sk-local"
+	})
+}
+
 func TestAgentEnablesAnthropicThinkingFromModelDefault(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
@@ -529,6 +564,34 @@ func TestAgentRejectsInvalidMessagesAndUnavailableModels(t *testing.T) {
 	acting.AssertDatabaseCount("ai_messages", 0)
 }
 
+func TestAgentSkipsDefaultModelWhoseProviderIsInactive(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	acting := client.ActingAs(&user)
+
+	inactiveProvider := createAIProvider(t, acting, models.AIProviderOpenAI, "https://api.stale.test/v1", "sk-stale", false)
+	activeProvider := createAIProvider(t, acting, models.AIProviderOpenAI, "https://api.openai.test/v1", "sk-secret", true)
+	createAIModel(t, acting, inactiveProvider, "gpt-stale", "Stale default", true, true)
+	createAIModel(t, acting, activeProvider, "gpt-4.1", "Available", true, false)
+
+	body := sseEvent(map[string]any{
+		"choices": []map[string]any{{"delta": map[string]string{"content": "OK"}}},
+	}) + "data: [DONE]\n\n"
+	fake := httpclienttest.New(acting).
+		PreventStrayRequests().
+		Respond("api.openai.test/v1/chat/completions", httpclienttest.Text(body).WithHeader("Content-Type", "text/event-stream"))
+
+	acting.PostJSON("/agent/messages", map[string]any{
+		"model_id": 0,
+		"content":  "Hello",
+	}).AssertOK()
+
+	fake.AssertSent(func(req *httpclienttest.Request) bool {
+		data, err := req.JSON[map[string]any]()
+		return err == nil && data["model"] == "gpt-4.1"
+	})
+}
+
 func TestAgentRegenerateReplacesLastAssistantReply(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
@@ -557,7 +620,7 @@ func TestAgentRegenerateReplacesLastAssistantReply(t *testing.T) {
 	body := sseEvent(map[string]any{
 		"choices": []map[string]any{{"delta": map[string]string{"content": "New reply"}}},
 	}) + "data: [DONE]\n\n"
-	httpclienttest.New(acting).
+	fake := httpclienttest.New(acting).
 		PreventStrayRequests().
 		Respond("api.openai.test/v1/chat/completions", httpclienttest.Text(body).WithHeader("Content-Type", "text/event-stream"))
 
@@ -566,6 +629,24 @@ func TestAgentRegenerateReplacesLastAssistantReply(t *testing.T) {
 	if !strings.Contains(res.Body, "event: token") || !strings.Contains(res.Body, "event: done") {
 		t.Fatalf("expected a regenerated stream, got %s", res.Body)
 	}
+
+	fake.AssertSent(func(req *httpclienttest.Request) bool {
+		data, err := req.JSON[map[string]any]()
+		if err != nil {
+			return false
+		}
+		messages, _ := data["messages"].([]any)
+		if len(messages) != 2 {
+			return false
+		}
+		for _, message := range messages {
+			row, _ := message.(map[string]any)
+			if row["content"] == "Old reply" {
+				return false
+			}
+		}
+		return true
+	})
 
 	messages, err := model.Query[models.AIMessage]().WhereEq("thread_id", thread.ID).OrderBy("id").Get(acting.Context())
 	if err != nil {
