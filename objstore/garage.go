@@ -443,6 +443,19 @@ func (g *Garage) PutObject(ctx context.Context, bucket, key string, r io.Reader)
 	return nil
 }
 
+func (g *Garage) GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
+	disk, err := g.internalDisk(ctx, bucket)
+	if err != nil {
+		return nil, err
+	}
+	data, err := disk.Get(ctx, key)
+	if err != nil {
+		return nil, fmt.Errorf("objstore: get %s/%s: %w", bucket, key, err)
+	}
+
+	return data, nil
+}
+
 func (g *Garage) DeleteObject(ctx context.Context, bucket, key string) error {
 	disk, err := g.internalDisk(ctx, bucket)
 	if err != nil {

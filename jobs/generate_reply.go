@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -16,6 +17,7 @@ import (
 	"app/services"
 	agentlog "app/services/agent"
 	aiservice "app/services/ai"
+	"app/services/sites"
 )
 
 // userMessageData returns the canonical JSON for the user message attached
@@ -106,10 +108,11 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 	emit("start", startData)
 
 	if assistant.CancelRequested {
-		return j.finishCancelled(baseCtx, emit, thread, assistant, userMessage, "", "")
+		return j.finishCancelled(baseCtx, emit, thread, assistant, userMessage, "", "", aiservice.Usage{})
 	}
 
 	var rawContent, thinking strings.Builder
+	var stepText, stepThinking strings.Builder
 	var lastSnapshot time.Time
 	persistPartial := func() {
 		if !lastSnapshot.IsZero() && time.Since(lastSnapshot) < streamSnapshotInterval {
@@ -121,16 +124,16 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 			WhereEq("run_id", j.RunID).
 			WhereEq("status", models.AIMessageStatusStreaming).
 			Update(baseCtx, db.Values{
-				"content":     rawContent.String(),
-				"raw_content": rawContent.String(),
-				"thinking":    thinking.String(),
+				"content":     rawContent.String() + stepText.String(),
+				"raw_content": rawContent.String() + stepText.String(),
+				"thinking":    thinking.String() + stepThinking.String(),
 				"updated_at":  time.Now().UTC(),
 			})
 	}
 
 	target, err := loadGenerationTarget(baseCtx, j.ModelID, j.Thinking)
 	if err != nil {
-		return j.finishError(baseCtx, emit, thread, assistant, userMessage, "", "", err)
+		return j.finishError(baseCtx, emit, thread, assistant, userMessage, "", "", aiservice.Usage{}, err)
 	}
 
 	historyBeforeID := assistant.ID
@@ -139,7 +142,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 	}
 	history, err := aiservice.LoadThreadHistory(baseCtx, thread.ID, historyBeforeID)
 	if err != nil {
-		return j.finishError(baseCtx, emit, thread, assistant, userMessage, "", "", errors.New("Could not load the conversation."))
+		return j.finishError(baseCtx, emit, thread, assistant, userMessage, "", "", aiservice.Usage{}, errors.New("Could not load the conversation."))
 	}
 
 	servicesConfig := services.From(baseCtx)
@@ -147,16 +150,21 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 	if maxOutputTokens <= 0 {
 		maxOutputTokens = 4096
 	}
+	// tokenBudget is what is left of the user's daily budget; each tool round
+	// spends from it, so a tool loop cannot outrun the cap.
+	budgetLimited := false
+	tokenBudget := int64(0)
 	if servicesConfig.AIDailyTokenBudget > 0 {
 		if used, err := aiservice.TokensUsedToday(baseCtx, thread.UserID); err == nil {
-			remaining := int64(servicesConfig.AIDailyTokenBudget) - used
-			if remaining < 1 {
-				remaining = 1
-			}
-			if remaining < int64(maxOutputTokens) {
-				maxOutputTokens = int(remaining)
-			}
+			budgetLimited = true
+			tokenBudget = int64(servicesConfig.AIDailyTokenBudget) - used
 		}
+	}
+	if budgetLimited && tokenBudget <= 0 {
+		return j.finishError(baseCtx, emit, thread, assistant, userMessage, "", "", aiservice.Usage{}, errors.New("Daily token budget reached. Try again tomorrow."))
+	}
+	if budgetLimited && tokenBudget < int64(maxOutputTokens) {
+		maxOutputTokens = int(tokenBudget)
 	}
 
 	runCtx, cancelRun := context.WithCancel(ctx)
@@ -208,41 +216,125 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 	streamOptions := aiservice.StreamOptions{
 		MaxOutputTokens: maxOutputTokens,
 		Timeout:         servicesConfig.AIProviderTimeout,
+		SystemPrompt:    aiservice.ToolsSystemPrompt(),
 	}
-	var raw, returnedThinking string
+	siteTools := sites.NewSiteTools(sites.New(servicesConfig.Storage, servicesConfig.StorageWebHost), thread.UserID)
+	toolSpecs := siteTools.Specs()
+	maxToolSteps := servicesConfig.AIMaxToolSteps
+	if maxToolSteps <= 0 {
+		maxToolSteps = 8
+	}
+	// A provider that rejects the tools parameter still gets a plain answer:
+	// toolsEnabled turns off for the rest of the run after a 400/422.
+	toolsEnabled := true
+	historyLen := len(history)
+
 	var usage aiservice.Usage
 	var streamErr error
-	for attempt := 0; attempt < 2; attempt++ {
-		raw, returnedThinking, usage, streamErr = aiservice.StreamChat(runCtx, target, history, streamOptions,
-			func(delta string) error {
-				rawContent.WriteString(delta)
-				_ = agentlog.Append(baseCtx, assistant.ID, "token", map[string]string{"text": delta})
-				persistPartial()
-				return nil
-			},
-			func(delta string) error {
-				thinking.WriteString(delta)
-				_ = agentlog.Append(baseCtx, assistant.ID, "thinking", map[string]string{"text": delta})
-				persistPartial()
-				return nil
-			},
-		)
-		if streamErr == nil || runCtx.Err() != nil || rawContent.Len() > 0 || thinking.Len() > 0 {
-			break
+	for step := 0; step <= maxToolSteps; step++ {
+		stepText.Reset()
+		stepThinking.Reset()
+		var result aiservice.ChatResult
+		var err error
+		fellBack := false
+		for {
+			// Rebuilt per attempt: a provider that rejected tools gets a
+			// tool-free retry without consuming the fallback attempt.
+			activeTools := []aiservice.ToolSpec(nil)
+			stepOptions := streamOptions
+			if toolsEnabled {
+				activeTools = toolSpecs
+			} else {
+				stepOptions.SystemPrompt = ""
+			}
+			if budgetLimited && tokenBudget < int64(stepOptions.MaxOutputTokens) {
+				stepOptions.MaxOutputTokens = max(1, int(tokenBudget))
+			}
+			result, err = aiservice.StreamChatWithTools(runCtx, target, history, activeTools, stepOptions,
+				func(delta string) error {
+					stepText.WriteString(delta)
+					_ = agentlog.Append(baseCtx, assistant.ID, "token", map[string]string{"text": delta})
+					persistPartial()
+					return nil
+				},
+				func(delta string) error {
+					stepThinking.WriteString(delta)
+					_ = agentlog.Append(baseCtx, assistant.ID, "thinking", map[string]string{"text": delta})
+					persistPartial()
+					return nil
+				},
+			)
+			if err == nil || runCtx.Err() != nil || stepText.Len() > 0 || stepThinking.Len() > 0 ||
+				result.Usage.CompletionTokens > 0 {
+				if err == nil || result.Usage.CompletionTokens > 0 || stepText.Len() > 0 || stepThinking.Len() > 0 {
+					usage.PromptTokens += result.Usage.PromptTokens
+					usage.CompletionTokens += result.Usage.CompletionTokens
+					usage.TotalTokens += result.Usage.TotalTokens
+				}
+				break
+			}
+			if toolsEnabled && aiservice.IsBadRequest(err) {
+				toolsEnabled = false
+				history = history[:historyLen]
+				continue
+			}
+			if fellBack {
+				break
+			}
+			fallback, fallbackErr := aiservice.LoadFallbackTarget(baseCtx, target.Model.ID, j.Thinking)
+			if fallbackErr != nil {
+				break
+			}
+			fellBack = true
+			target = fallback
+			assistant.ModelName = target.Model.ModelID
+			_, _ = db.Table("ai_messages").
+				WhereEq("id", assistant.ID).
+				WhereEq("run_id", j.RunID).
+				WhereEq("status", models.AIMessageStatusStreaming).
+				Update(baseCtx, db.Values{"model_name": assistant.ModelName, "updated_at": time.Now().UTC()})
+			emit("snapshot", agentlog.SnapshotData(agentlog.MessagePayload(assistant, nil)))
 		}
-		fallback, err := aiservice.LoadFallbackTarget(baseCtx, target.Model.ID, j.Thinking)
 		if err != nil {
+			streamErr = err
 			break
 		}
-		target = fallback
-		assistant.ModelName = target.Model.ModelID
-		_, _ = db.Table("ai_messages").
-			WhereEq("id", assistant.ID).
-			WhereEq("run_id", j.RunID).
-			WhereEq("status", models.AIMessageStatusStreaming).
-			Update(baseCtx, db.Values{"model_name": assistant.ModelName, "updated_at": time.Now().UTC()})
-		emit("snapshot", agentlog.SnapshotData(agentlog.MessagePayload(assistant, nil)))
+		rawContent.WriteString(stepText.String())
+		thinking.WriteString(stepThinking.String())
+		stepText.Reset()
+		stepThinking.Reset()
+		if budgetLimited {
+			tokenBudget -= int64(result.Usage.TotalTokens)
+		}
+		if len(result.ToolCalls) == 0 {
+			streamErr = nil
+			break
+		}
+		if !toolsEnabled || step == maxToolSteps {
+			streamErr = errors.New("The model kept calling tools without finishing the reply.")
+			break
+		}
+		if budgetLimited && tokenBudget <= 0 {
+			streamErr = errors.New("Daily token budget reached. Try again tomorrow.")
+			break
+		}
+		history = append(history, aiservice.AssistantTurn(result))
+		for _, call := range result.ToolCalls {
+			_ = agentlog.Append(baseCtx, assistant.ID, "tool", agentlog.ToolData(call.Name, "running"))
+			output, failed := siteTools.Execute(runCtx, call)
+			_ = agentlog.Append(baseCtx, assistant.ID, "tool", agentlog.ToolData(call.Name, toolStatus(output, failed)))
+			history = append(history, aiservice.ToolResult(call, clipToolOutput(output), failed))
+		}
+		// A blank line between tool rounds keeps the visible reply readable.
+		if rawContent.Len() > 0 {
+			rawContent.WriteString("\n\n")
+			thinking.WriteString("\n\n")
+		}
 	}
+
+	// Text streamed before a failure or a cancel still belongs to the reply.
+	rawContent.WriteString(stepText.String())
+	thinking.WriteString(stepThinking.String())
 
 	cancelRun()
 	<-watcherDone
@@ -250,18 +342,18 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 		return nil
 	}
 	if userCancelled.Load() {
-		return j.finishCancelled(baseCtx, emit, thread, assistant, userMessage, rawContent.String(), thinking.String())
+		return j.finishCancelled(baseCtx, emit, thread, assistant, userMessage, rawContent.String(), thinking.String(), usage)
 	}
 	if streamErr != nil {
 		if ctx.Err() != nil && !userCancelled.Load() {
 			streamErr = errors.New(agentlog.InterruptedText)
 		}
-		return j.finishError(baseCtx, emit, thread, assistant, userMessage, rawContent.String(), thinking.String(), streamErr)
+		return j.finishError(baseCtx, emit, thread, assistant, userMessage, rawContent.String(), thinking.String(), usage, streamErr)
 	}
 
-	display, artifacts := aiservice.ParseArtifacts(raw)
+	display, artifacts := aiservice.ParseArtifacts(rawContent.String())
 	if display == "" {
-		display = raw
+		display = rawContent.String()
 	}
 	artifactRows := make([]aiservice.ArtifactRow, 0, len(artifacts))
 	for _, artifact := range artifacts {
@@ -273,7 +365,7 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 			Content:   artifact.Content,
 		}
 		if err := model.Create(baseCtx, &saved); err != nil {
-			return j.finishError(baseCtx, emit, thread, assistant, userMessage, raw, returnedThinking, errors.New(responseSaveFailedMessage))
+			return j.finishError(baseCtx, emit, thread, assistant, userMessage, rawContent.String(), thinking.String(), usage, errors.New(responseSaveFailedMessage))
 		}
 		artifactRows = append(artifactRows, aiservice.ArtifactRow{
 			ID:        saved.ID,
@@ -287,8 +379,8 @@ func (j GenerateReply) Handle(ctx context.Context) error {
 
 	now = time.Now().UTC()
 	assistant.Content = display
-	assistant.RawContent = raw
-	assistant.Thinking = returnedThinking
+	assistant.RawContent = rawContent.String()
+	assistant.Thinking = thinking.String()
 	assistant.Status = models.AIMessageStatusDone
 	assistant.ErrorMessage = ""
 	assistant.CancelRequested = false
@@ -343,6 +435,30 @@ func loadGenerationTarget(ctx context.Context, modelID int64, thinking string) (
 	return aiservice.ChatTarget{}, errors.New(unavailableModelMessage)
 }
 
+func toolStatus(_ string, failed bool) string {
+	if failed {
+		return "error"
+	}
+
+	return "done"
+}
+
+// clipToolOutput caps what a tool sends back to the model without splitting a
+// UTF-8 rune. The limit matches the largest file a site may store, so a
+// read_file result is never cut short.
+func clipToolOutput(output string) string {
+	const limit = models.SiteMaxFileBytes
+	if len(output) <= limit {
+		return output
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(output[cut]) {
+		cut--
+	}
+
+	return output[:cut] + "\n[output truncated]"
+}
+
 func updateFinalMessage(ctx context.Context, messageID int64, runID string, values db.Values) (int64, error) {
 	return db.Table("ai_messages").
 		WhereEq("id", messageID).
@@ -358,6 +474,7 @@ func (j GenerateReply) finishCancelled(
 	assistant models.AIMessage,
 	userMessage *aiservice.MessageRow,
 	raw, thinking string,
+	usage aiservice.Usage,
 ) error {
 	now := time.Now().UTC()
 	assistant.Content = raw
@@ -367,15 +484,21 @@ func (j GenerateReply) finishCancelled(
 	assistant.ErrorMessage = ""
 	assistant.CancelRequested = false
 	assistant.LeaseExpiresAt = nil
+	assistant.PromptTokens = usage.PromptTokens
+	assistant.CompletionTokens = usage.CompletionTokens
+	assistant.TotalTokens = usage.TotalTokens
 	affected, err := updateFinalMessage(ctx, assistant.ID, j.RunID, db.Values{
-		"content":          raw,
-		"raw_content":      raw,
-		"thinking":         thinking,
-		"status":           models.AIMessageStatusCancelled,
-		"error_message":    "",
-		"cancel_requested": false,
-		"lease_expires_at": nil,
-		"updated_at":       now,
+		"content":           raw,
+		"raw_content":       raw,
+		"thinking":          thinking,
+		"status":            models.AIMessageStatusCancelled,
+		"error_message":     "",
+		"cancel_requested":  false,
+		"lease_expires_at":  nil,
+		"prompt_tokens":     usage.PromptTokens,
+		"completion_tokens": usage.CompletionTokens,
+		"total_tokens":      usage.TotalTokens,
+		"updated_at":        now,
 	})
 	if err != nil {
 		return err
@@ -394,10 +517,11 @@ func (j GenerateReply) finishError(
 	assistant models.AIMessage,
 	userMessage *aiservice.MessageRow,
 	raw, thinking string,
+	usage aiservice.Usage,
 	cause error,
 ) error {
 	threadPayload := agentlog.ThreadPayload(thread)
-	if raw == "" && thinking == "" {
+	if raw == "" && thinking == "" && usage.TotalTokens == 0 {
 		_, _ = db.Table("ai_messages").
 			WhereEq("id", assistant.ID).
 			WhereEq("run_id", j.RunID).
@@ -415,15 +539,21 @@ func (j GenerateReply) finishError(
 	assistant.ErrorMessage = cause.Error()
 	assistant.CancelRequested = false
 	assistant.LeaseExpiresAt = nil
+	assistant.PromptTokens = usage.PromptTokens
+	assistant.CompletionTokens = usage.CompletionTokens
+	assistant.TotalTokens = usage.TotalTokens
 	affected, err := updateFinalMessage(ctx, assistant.ID, j.RunID, db.Values{
-		"content":          raw,
-		"raw_content":      raw,
-		"thinking":         thinking,
-		"status":           models.AIMessageStatusError,
-		"error_message":    cause.Error(),
-		"cancel_requested": false,
-		"lease_expires_at": nil,
-		"updated_at":       now,
+		"content":           raw,
+		"raw_content":       raw,
+		"thinking":          thinking,
+		"status":            models.AIMessageStatusError,
+		"error_message":     cause.Error(),
+		"cancel_requested":  false,
+		"lease_expires_at":  nil,
+		"prompt_tokens":     usage.PromptTokens,
+		"completion_tokens": usage.CompletionTokens,
+		"total_tokens":      usage.TotalTokens,
+		"updated_at":        now,
 	})
 	if err != nil {
 		return err

@@ -45,6 +45,7 @@ type Storage interface {
 	Usages(ctx context.Context, buckets []string) (map[string]int64, error)
 	Exists(ctx context.Context, bucket, key string) (bool, error)
 	PutObject(ctx context.Context, bucket, key string, r io.Reader) error
+	GetObject(ctx context.Context, bucket, key string) ([]byte, error)
 	DeleteObject(ctx context.Context, bucket, key string) error
 	DeletePrefix(ctx context.Context, bucket, prefix string) error
 

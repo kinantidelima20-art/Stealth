@@ -105,6 +105,22 @@ type AgentProps = {
 
 type Notice = { tone: 'error' | 'success'; text: string };
 
+// toolLabel is the progress line shown while the agent runs one site tool.
+function toolLabel(name: string): string {
+  switch (name) {
+    case 'write_file':
+      return 'Writing site files…';
+    case 'read_file':
+      return 'Reading site files…';
+    case 'list_files':
+      return 'Checking site files…';
+    case 'publish_site':
+      return 'Publishing the site…';
+    default:
+      return 'Working on the site…';
+  }
+}
+
 const EMPTY_THREADS: ThreadRow[] = [];
 const EMPTY_MESSAGES: MessageRow[] = [];
 const EMPTY_MODELS: ModelOption[] = [];
@@ -261,6 +277,7 @@ export default function Agent({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [toolStatus, setToolStatus] = useState<string | null>(null);
   const [selectedModelId, setSelectedModelId] = useState<number>(
     () => models[0]?.id ?? 0,
   );
@@ -560,6 +577,7 @@ export default function Agent({
     const clearPending = () => {
       pendingToken = '';
       pendingThinking = '';
+      setToolStatus(null);
       if (frame !== null) {
         window.cancelAnimationFrame(frame);
         frame = null;
@@ -641,6 +659,20 @@ export default function Agent({
           if (payload.message) replaceAssistant(payload.message);
         } catch {
           // Ignore a malformed start event and keep the stream alive.
+        }
+        return;
+      }
+      if (event === 'tool') {
+        try {
+          const payload = JSON.parse(data) as {
+            name?: string;
+            status?: string;
+          };
+          setToolStatus(
+            payload.status === 'running' ? toolLabel(payload.name ?? '') : null,
+          );
+        } catch {
+          // Ignore a malformed tool event and keep the stream alive.
         }
         return;
       }
@@ -1180,6 +1212,16 @@ export default function Agent({
         >
           <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
           Reconnecting…
+        </div>
+      )}
+
+      {toolStatus && (
+        <div
+          role="status"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground"
+        >
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+          {toolStatus}
         </div>
       )}
 

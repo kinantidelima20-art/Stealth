@@ -47,9 +47,40 @@ func EffectiveThinking(modelValue, requested string) string {
 	return NormalizeThinking(modelValue)
 }
 
+// ThinkingBlock is a provider reasoning block that must be echoed back to the
+// provider unmodified, such as Anthropic's signed thinking blocks.
+type ThinkingBlock struct {
+	Type      string `json:"type"`
+	Thinking  string `json:"thinking,omitempty"`
+	Signature string `json:"signature,omitempty"`
+	Data      string `json:"data,omitempty"`
+}
+
+// ChatMessage is one turn of model context. ToolCalls is set on an assistant
+// turn that asked for tools; ToolCallID and ToolError are set on the tool turn
+// that answers one call.
 type ChatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role           string          `json:"role"`
+	Content        string          `json:"content"`
+	ToolCalls      []ToolCall      `json:"tool_calls,omitempty"`
+	ThinkingBlocks []ThinkingBlock `json:"thinking_blocks,omitempty"`
+	ToolCallID     string          `json:"tool_call_id,omitempty"`
+	ToolError      bool            `json:"tool_error,omitempty"`
+}
+
+// AssistantTurn is the history message for a model turn that called tools.
+func AssistantTurn(result ChatResult) ChatMessage {
+	return ChatMessage{
+		Role:           "assistant",
+		Content:        result.Text,
+		ToolCalls:      result.ToolCalls,
+		ThinkingBlocks: result.ThinkingBlocks,
+	}
+}
+
+// ToolResult is the history message carrying one tool's output.
+func ToolResult(call ToolCall, output string, isError bool) ChatMessage {
+	return ChatMessage{Role: "tool", Content: output, ToolCallID: call.ID, ToolError: isError}
 }
 
 type ChatTarget struct {
@@ -134,6 +165,17 @@ func loadChatTarget(ctx context.Context, aiModel models.AIModel) (ChatTarget, er
 type StreamOptions struct {
 	MaxOutputTokens int
 	Timeout         time.Duration
+	// SystemPrompt overrides the default SystemPrompt() when non-empty, so
+	// tool-enabled turns can add the tool instructions.
+	SystemPrompt string
+}
+
+func systemPrompt(options StreamOptions) string {
+	if options.SystemPrompt != "" {
+		return options.SystemPrompt
+	}
+
+	return SystemPrompt()
 }
 
 // LoadFallbackTarget picks the default enabled model, or the next enabled
@@ -172,9 +214,31 @@ func StreamChat(
 	onDelta func(string) error,
 	onThinking func(string) error,
 ) (string, string, Usage, error) {
-	usage := Usage{PromptTokens: estimatePromptTokens(messages)}
+	result, err := StreamChatWithTools(ctx, target, messages, nil, options, onDelta, onThinking)
+	if err != nil {
+		return "", "", Usage{}, err
+	}
+
+	return result.Text, result.Thinking, result.Usage, nil
+}
+
+// StreamChatWithTools runs one model turn with tools available. It calls
+// onDelta/onThinking for each streamed chunk and reports any tool calls the
+// model requested in the returned ChatResult.
+func StreamChatWithTools(
+	ctx context.Context,
+	target ChatTarget,
+	messages []ChatMessage,
+	tools []ToolSpec,
+	options StreamOptions,
+	onDelta func(string) error,
+	onThinking func(string) error,
+) (ChatResult, error) {
+	result := ChatResult{Usage: Usage{PromptTokens: estimatePromptTokens(messages, options.SystemPrompt)}}
 	var content strings.Builder
 	var thinking strings.Builder
+	var toolCalls []ToolCall
+	var thinkingBlocks []ThinkingBlock
 	emit := func(delta string) error {
 		if delta == "" {
 			return nil
@@ -205,23 +269,36 @@ func StreamChat(
 
 	var err error
 	if target.Provider.Type == models.AIProviderAnthropic {
-		usage, err = streamAnthropic(ctx, target, messages, options, emit, emitThinking, usage)
+		toolCalls, thinkingBlocks, result.Usage, err = streamAnthropicToolCalls(ctx, target, messages, tools, options, emit, emitThinking, result.Usage)
 	} else {
-		usage, err = streamOpenAI(ctx, target, messages, options, emit, emitThinking, usage)
+		toolCalls, result.Usage, err = streamOpenAIToolCalls(ctx, target, messages, tools, options, emit, emitThinking, result.Usage)
 	}
+	result.Text = content.String()
+	result.Thinking = thinking.String()
+	result.ThinkingBlocks = thinkingBlocks
+	result.ToolCalls = toolCalls
+	result.Usage.CompletionTokens = nonZero(result.Usage.CompletionTokens, estimateTokens(result.Text+result.Thinking+toolCallText(toolCalls)))
+	result.Usage.TotalTokens = result.Usage.PromptTokens + result.Usage.CompletionTokens
 	if err != nil {
-		return "", "", Usage{}, err
+		return result, err
+	}
+	if result.Text == "" && len(toolCalls) == 0 {
+		return result, errors.New("The model returned an empty response.")
 	}
 
-	text := content.String()
-	if text == "" {
-		return "", "", Usage{}, errors.New("The model returned an empty response.")
-	}
-	reasoning := thinking.String()
-	usage.CompletionTokens = nonZero(usage.CompletionTokens, estimateTokens(text+reasoning))
-	usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
+	return result, nil
+}
 
-	return text, reasoning, usage, nil
+func toolCallText(calls []ToolCall) string {
+	if len(calls) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, call := range calls {
+		b.WriteString(call.Name)
+		b.WriteString(call.Arguments)
+	}
+	return b.String()
 }
 
 func retryableProviderError(err error, attempt int) bool {
@@ -234,18 +311,42 @@ func retryableProviderError(err error, attempt int) bool {
 	return errors.As(err, &connectionErr)
 }
 
+// ProviderError is a non-transient provider failure carrying the HTTP status
+// so callers can tell a rejected request shape from a rejected key.
+type ProviderError struct {
+	Status  int
+	Message string
+}
+
+func (e *ProviderError) Error() string { return e.Message }
+
+// IsBadRequest reports whether the provider rejected the request shape, such
+// as an unsupported tools parameter, rather than failing transiently.
+func IsBadRequest(err error) bool {
+	var providerErr *ProviderError
+	if errors.As(err, &providerErr) {
+		return providerErr.Status == http.StatusBadRequest || providerErr.Status == http.StatusUnprocessableEntity
+	}
+
+	return false
+}
+
 func providerError(err error) error {
 	var statusErr *httpclient.StatusError
 	if errors.As(err, &statusErr) {
-		switch statusErr.Response.Status {
+		status := statusErr.Response.Status
+		var message string
+		switch status {
 		case http.StatusUnauthorized, http.StatusForbidden:
-			return errors.New("The model provider rejected the API key.")
+			message = "The model provider rejected the API key."
 		case http.StatusNotFound:
-			return errors.New("The selected model was not found at the provider.")
+			message = "The selected model was not found at the provider."
 		case http.StatusTooManyRequests:
-			return errors.New("The model provider is rate limiting requests. Try again shortly.")
+			message = "The model provider is rate limiting requests. Try again shortly."
+		default:
+			message = fmt.Sprintf("The model provider returned HTTP %d.", status)
 		}
-		return fmt.Errorf("The model provider returned HTTP %d.", statusErr.Response.Status)
+		return &ProviderError{Status: status, Message: message}
 	}
 	return errors.New("Could not reach the model provider.")
 }
@@ -264,10 +365,16 @@ func streamFailure(err error) error {
 	return errors.New("The model response was interrupted.")
 }
 
-func estimatePromptTokens(messages []ChatMessage) int {
-	total := estimateTokens(SystemPrompt())
+func estimatePromptTokens(messages []ChatMessage, prompt string) int {
+	if prompt == "" {
+		prompt = SystemPrompt()
+	}
+	total := estimateTokens(prompt)
 	for _, message := range messages {
 		total += estimateTokens(message.Content) + 4
+		for _, call := range message.ToolCalls {
+			total += estimateTokens(call.Name+call.Arguments) + 4
+		}
 	}
 	return total
 }
