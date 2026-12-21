@@ -1,0 +1,174 @@
+.agent-markdown {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-markdown > :first-child {
+  margin-top: 0;
+}
+
+.agent-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.agent-markdown p {
+  margin: 0.5rem 0;
+}
+
+.agent-markdown h1,
+.agent-markdown h2,
+.agent-markdown h3,
+.agent-markdown h4 {
+  margin: 0.9rem 0 0.4rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.agent-markdown h1 {
+  font-size: 1.25rem;
+}
+.agent-markdown h2 {
+  font-size: 1.1rem;
+}
+.agent-markdown h3,
+.agent-markdown h4 {
+  font-size: 1rem;
+}
+
+.agent-markdown ul,
+.agent-markdown ol {
+  margin: 0.5rem 0;
+  padding-left: 1.35rem;
+}
+
+.agent-markdown ul {
+  list-style: disc;
+}
+.agent-markdown ol {
+  list-style: decimal;
+}
+.agent-markdown li {
+  margin: 0.2rem 0;
+}
+.agent-markdown li > p {
+  margin: 0.25rem 0;
+}
+
+.agent-markdown blockquote {
+  margin: 0.5rem 0;
+  border-left: 3px solid var(--border);
+  padding-left: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.agent-markdown a {
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.agent-markdown :not(pre) > code {
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  padding: 0.1rem 0.3rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.agent-markdown hr {
+  margin: 0.9rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.agent-markdown table {
+  display: block;
+  max-width: 100%;
+  margin: 0.6rem 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.agent-markdown th,
+.agent-markdown td {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.55rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.agent-markdown th {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font-weight: 600;
+}
+
+.agent-markdown img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.4rem;
+}
+
+.agent-markdown .md-code {
+  margin: 0.6rem 0;
+  overflow: hidden;
+  border-radius: 0.55rem;
+  background: #0d1117;
+  color: #e6edf3;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.agent-markdown .md-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #161b22;
+  padding: 0.3rem 0.45rem 0.3rem 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.6875rem;
+  color: #8b949e;
+}
+
+.agent-markdown .md-copy-btn {
+  cursor: pointer;
+  border-radius: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  color: #b1bac4;
+  font: inherit;
+  outline: none;
+}
+
+.agent-markdown .md-copy-btn:hover,
+.agent-markdown .md-copy-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.agent-markdown .md-code pre {
+  margin: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.75rem 0.85rem;
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.agent-markdown .md-code pre code {
+  background: transparent;
+  padding: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.md-doc {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.md-doc h1 {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.35rem;
+}

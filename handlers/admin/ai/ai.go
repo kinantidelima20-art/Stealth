@@ -484,7 +484,18 @@ func SetDefaultModel(r *web.Request) *web.Response {
 		return failure
 	}
 
-	err := db.Transaction(r, func(ctx context.Context) error {
+	provider, err := model.Find[models.AIProvider](r, aiModel.ProviderID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return respond.JSONError("Model not found.", http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+	if !provider.Active {
+		return respond.JSONError("Enable the provider before making its model the default.", http.StatusUnprocessableEntity)
+	}
+
+	err = db.Transaction(r, func(ctx context.Context) error {
 		if _, err := model.Query[models.AIModel]().
 			WhereEq("is_default", true).
 			Update(ctx, db.Values{"is_default": false}); err != nil {

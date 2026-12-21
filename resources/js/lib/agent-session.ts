@@ -131,12 +131,12 @@ export class AgentSession {
     this.update({ message });
   }
 
-  canSend() {
-    return this.state.message.trim().length > 0;
+  canSend(allowEmpty = false) {
+    return allowEmpty || this.state.message.trim().length > 0;
   }
 
-  send() {
-    if (!this.canSend()) return false;
+  send(allowEmpty = false) {
+    if (!this.canSend(allowEmpty)) return false;
     const message = this.state.message.trim();
     this.callbacks.onSend?.(message, { model: this.state.model?.id ?? '' });
     this.update({ message: '', announcement: 'Message sent.' });

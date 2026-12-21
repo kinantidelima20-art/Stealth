@@ -59,26 +59,24 @@ func NormalizeBaseURL(raw string) (string, error) {
 
 // FetchModels asks the provider for its model identifiers.
 func FetchModels(ctx context.Context, providerType, baseURL, apiKey string) ([]string, error) {
-	client := httpclient.Timeout(15 * time.Second).AcceptJSON()
+	var body providerModels
+	var err error
 	if providerType == models.AIProviderAnthropic {
-		client = client.Header("anthropic-version", "2023-06-01")
-		if apiKey != "" {
-			client = client.Header("x-api-key", apiKey)
+		client := anthropicClient(baseURL, apiKey, 15*time.Second)
+		err = client.Get(ctx, "v1/models", nil, &body)
+	} else {
+		client := openAIClient(baseURL, apiKey, 15*time.Second)
+		err = client.Get(ctx, "models", nil, &body)
+	}
+	if err != nil {
+		var statusErr *httpclient.StatusError
+		if errors.As(err, &statusErr) {
+			return nil, errors.New("provider returned HTTP " + strconv.Itoa(statusErr.Response.Status))
 		}
-	} else if apiKey != "" {
-		client = client.Token(apiKey)
-	}
-
-	res, err := client.Get(ctx, modelsEndpoint(providerType, baseURL))
-	if err != nil {
-		return nil, errors.New("could not reach the provider")
-	}
-	if !res.Successful() {
-		return nil, errors.New("provider returned HTTP " + strconv.Itoa(res.Status))
-	}
-
-	body, err := res.JSON[providerModels]()
-	if err != nil {
+		var connectionErr *httpclient.ConnectionError
+		if errors.As(err, &connectionErr) {
+			return nil, errors.New("could not reach the provider")
+		}
 		return nil, errors.New("provider returned an invalid model list")
 	}
 
@@ -95,16 +93,6 @@ func FetchModels(ctx context.Context, providerType, baseURL, apiKey string) ([]s
 	sort.Strings(ids)
 
 	return slices.Clip(ids), nil
-}
-
-func modelsEndpoint(providerType, baseURL string) string {
-	if providerType == models.AIProviderAnthropic {
-		if strings.HasSuffix(baseURL, "/v1") {
-			return baseURL + "/models"
-		}
-		return baseURL + "/v1/models"
-	}
-	return baseURL + "/models"
 }
 
 func addModel(ids *[]string, seen map[string]bool, id string) {

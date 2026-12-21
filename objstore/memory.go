@@ -8,11 +8,16 @@ import (
 	"strings"
 )
 
+type memoryObject struct {
+	size int64
+	data []byte
+}
+
 type memoryBucket struct {
 	id      string
 	name    string
 	public  bool
-	objects map[string]int64
+	objects map[string]memoryObject
 }
 
 // Memory is an in-memory Storage adapter for tests, with one-shot failure
@@ -55,7 +60,7 @@ func (m *Memory) CreateBucket(_ context.Context, bucket string, public bool) (st
 	}
 	m.seq++
 	id := fmt.Sprintf("gid-%d", m.seq)
-	b := &memoryBucket{id: id, name: bucket, public: public, objects: map[string]int64{}}
+	b := &memoryBucket{id: id, name: bucket, public: public, objects: map[string]memoryObject{}}
 	m.buckets[bucket] = b
 	m.byID[id] = b
 	return id, nil
@@ -136,7 +141,7 @@ func (m *Memory) List(_ context.Context, bucket, dir string) ([]Entry, error) {
 	if dir != "" {
 		prefix = dir + "/"
 	}
-	for key, size := range b.objects {
+	for key, obj := range b.objects {
 		if !strings.HasPrefix(key, prefix) {
 			continue
 		}
@@ -149,7 +154,7 @@ func (m *Memory) List(_ context.Context, bucket, dir string) ([]Entry, error) {
 			}
 			continue
 		}
-		entries = append(entries, Entry{Name: rest, Path: key, Size: size})
+		entries = append(entries, Entry{Name: rest, Path: key, Size: obj.size})
 	}
 	sort.Slice(entries, func(i, j int) bool {
 		if entries[i].Folder != entries[j].Folder {
@@ -171,9 +176,9 @@ func (m *Memory) Search(_ context.Context, bucket, query string) ([]Entry, error
 
 	needle := strings.ToLower(query)
 	entries := []Entry{}
-	for key, size := range b.objects {
+	for key, obj := range b.objects {
 		if strings.Contains(strings.ToLower(key), needle) {
-			entries = append(entries, Entry{Name: key, Path: key, Size: size})
+			entries = append(entries, Entry{Name: key, Path: key, Size: obj.size})
 		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name < entries[j].Name })
@@ -189,8 +194,8 @@ func (m *Memory) Usage(_ context.Context, bucket string) (int64, error) {
 		return 0, fmt.Errorf("objstore: bucket %s not found", bucket)
 	}
 	var total int64
-	for _, size := range b.objects {
-		total += size
+	for _, obj := range b.objects {
+		total += obj.size
 	}
 	return total, nil
 }
@@ -227,12 +232,31 @@ func (m *Memory) PutObject(_ context.Context, bucket, key string, r io.Reader) e
 	if !ok {
 		return fmt.Errorf("objstore: bucket %s not found", bucket)
 	}
-	size, err := io.Copy(io.Discard, r)
+	data, err := io.ReadAll(r)
 	if err != nil {
 		return err
 	}
-	b.objects[key] = size
+	b.objects[key] = memoryObject{size: int64(len(data)), data: data}
 	return nil
+}
+
+func (m *Memory) GetObject(_ context.Context, bucket, key string) ([]byte, error) {
+	if err := m.fail("GetObject"); err != nil {
+		return nil, err
+	}
+	b, ok := m.buckets[bucket]
+	if !ok {
+		return nil, fmt.Errorf("objstore: bucket %s not found", bucket)
+	}
+	obj, exists := b.objects[key]
+	if !exists {
+		return nil, fmt.Errorf("objstore: object %s not found", key)
+	}
+	if obj.data == nil && obj.size > 0 {
+		return make([]byte, obj.size), nil
+	}
+
+	return append([]byte(nil), obj.data...), nil
 }
 
 func (m *Memory) DeleteObject(_ context.Context, bucket, key string) error {
@@ -286,7 +310,7 @@ func (m *Memory) SeedObject(bucket, key string, size int64) error {
 	if !ok {
 		return fmt.Errorf("objstore: bucket %s not found", bucket)
 	}
-	b.objects[key] = size
+	b.objects[key] = memoryObject{size: size}
 	return nil
 }
 
@@ -316,8 +340,8 @@ func (m *Memory) ObjectSize(bucket, key string) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	size, exists := b.objects[key]
-	return size, exists
+	obj, exists := b.objects[key]
+	return obj.size, exists
 }
 
 func (m *Memory) HasKey(accessKey string) bool {

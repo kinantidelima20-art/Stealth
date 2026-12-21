@@ -252,6 +252,67 @@ func TestProviderFetchFailureIsReturnedWithoutLeakingKey(t *testing.T) {
 	acting.AssertDatabaseCount("ai_models", 0)
 }
 
+func TestProviderRequestsIgnoreSDKEnvironmentCredentials(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "env-openai-key")
+	t.Setenv("OPENAI_ADMIN_KEY", "env-admin-key")
+	t.Setenv("OPENAI_ORG_ID", "env-org")
+	t.Setenv("OPENAI_PROJECT_ID", "env-project")
+	t.Setenv("OPENAI_BASE_URL", "https://env.example.test/v1")
+	t.Setenv("OPENAI_CUSTOM_HEADERS", "X-Env-Header: leaked")
+	t.Setenv("ANTHROPIC_API_KEY", "env-anthropic-key")
+	t.Setenv("ANTHROPIC_AUTH_TOKEN", "env-auth-token")
+	t.Setenv("ANTHROPIC_BASE_URL", "https://env.example.test")
+	t.Setenv("ANTHROPIC_CUSTOM_HEADERS", "X-Env-Header: leaked")
+
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+	acting := client.ActingAs(&admin)
+
+	openAIID := createTestProvider(t, acting, map[string]any{
+		"name":     "OpenAI",
+		"type":     "openai",
+		"base_url": "https://api.openai.test/v1",
+		"api_key":  "sk-own-key",
+	})
+	anthropicID := createTestProvider(t, acting, map[string]any{
+		"name":     "Anthropic",
+		"type":     "anthropic",
+		"base_url": "https://api.anthropic.test",
+		"api_key":  "sk-ant-own-key",
+	})
+
+	fake := httpclienttest.New(acting).
+		PreventStrayRequests().
+		Respond("api.openai.test/v1/models", httpclienttest.JSON(map[string]any{"data": []any{map[string]any{"id": "gpt-4.1"}}})).
+		Respond("api.anthropic.test/v1/models", httpclienttest.JSON(map[string]any{"data": []any{map[string]any{"id": "claude-sonnet-4-5"}}}))
+
+	acting.PostJSON("/admin/ai/providers/"+itoa64(openAIID)+"/refresh", map[string]any{}).AssertOK()
+	acting.PostJSON("/admin/ai/providers/"+itoa64(anthropicID)+"/refresh", map[string]any{}).AssertOK()
+
+	sent := fake.Sent()
+	if len(sent) != 2 {
+		t.Fatalf("expected 2 provider requests, got %d", len(sent))
+	}
+	openAIReq, anthropicReq := sent[0], sent[1]
+	if openAIReq.URL != "https://api.openai.test/v1/models" || anthropicReq.URL != "https://api.anthropic.test/v1/models" {
+		t.Fatalf("provider base URL came from the environment: %s, %s", openAIReq.URL, anthropicReq.URL)
+	}
+	if openAIReq.Header.Get("Authorization") != "Bearer sk-own-key" {
+		t.Fatalf("openai auth header = %q", openAIReq.Header.Get("Authorization"))
+	}
+	if anthropicReq.Header.Get("x-api-key") != "sk-ant-own-key" {
+		t.Fatalf("anthropic key header = %q", anthropicReq.Header.Get("x-api-key"))
+	}
+	for _, req := range sent {
+		if req.Header.Get("OpenAI-Organization") != "" || req.Header.Get("OpenAI-Project") != "" || req.Header.Get("X-Env-Header") != "" {
+			t.Fatalf("environment header leaked into provider request: %v", req.Header)
+		}
+		if req.Header.Get("Authorization") == "Bearer env-openai-key" || req.Header.Get("x-api-key") == "env-anthropic-key" {
+			t.Fatalf("environment key leaked into provider request")
+		}
+	}
+}
+
 func TestRefreshSyncsFetchedModelsAndPreservesStateAndManualModels(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.User.State(factories.Admin))
@@ -444,6 +505,41 @@ func TestAnthropicModelFetchUsesV1EndpointAndHeaders(t *testing.T) {
 			req.Header.Get("x-api-key") == "sk-ant-secret" &&
 			req.Header.Get("anthropic-version") == "2023-06-01"
 	})
+}
+
+func TestDefaultModelRequiresAnActiveProvider(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+	acting := client.ActingAs(&admin)
+
+	providerID := createTestProvider(t, acting, map[string]any{
+		"name":     "OpenAI",
+		"type":     "openai",
+		"base_url": "https://api.example.test/v1",
+		"api_key":  "sk-test-secret",
+	})
+	acting.PostJSON("/admin/ai/models", map[string]any{
+		"provider_id": providerID,
+		"model_id":    "gpt-4.1",
+	}).AssertOK()
+
+	aiModels, err := model.Query[models.AIModel]().First(acting.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	acting.PostJSON("/admin/ai/providers/"+itoa64(providerID)+"/toggle-active", map[string]any{}).AssertOK()
+
+	acting.PostJSON("/admin/ai/models/"+itoa64(aiModels.ID)+"/default", map[string]any{}).
+		AssertStatus(http.StatusUnprocessableEntity)
+
+	stored, err := model.Find[models.AIModel](acting.Context(), aiModels.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.IsDefault || stored.Enabled {
+		t.Fatalf("model from an inactive provider must not become the default: %+v", stored)
+	}
 }
 
 func TestManualModelLifecycle(t *testing.T) {

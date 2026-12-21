@@ -19,6 +19,7 @@ import {
   type ChatApp,
   type ChatModel,
 } from '../../lib/agent-session';
+import { formatBytes } from '../../lib/format';
 import { useAgentSession } from '../../lib/use-agent-session';
 import './chat-composer.css';
 
@@ -58,10 +59,17 @@ const THINKING_OPTIONS: Array<{
   },
 ];
 
+export type ChatAttachment = {
+  name: string;
+  size: number;
+};
+
 export type ChatComposerProps = {
   placeholder?: string;
   models?: ChatModel[];
   dictation?: string;
+  attachments?: ChatAttachment[];
+  onRemoveAttachment?: (index: number) => void;
   onSend?: (message: string, details: { model: string }) => void;
   onModelChange?: (model: ChatModel) => void;
   onAttach?: (item: string) => void;
@@ -69,7 +77,7 @@ export type ChatComposerProps = {
   onApprovalChange?: (mode: ApprovalMode) => void;
   onLearnMore?: () => void;
   folders?: string[];
-  folder?: string;
+  folder?: string | null;
   onFolderChange?: (folder: string | null) => void;
   apps?: ChatApp[];
   connectedApps?: string[];
@@ -78,6 +86,8 @@ export type ChatComposerProps = {
   tray?: boolean;
   thinking?: ThinkingMode;
   onThinkingChange?: (mode: ThinkingMode) => void;
+  streaming?: boolean;
+  onStop?: () => void;
 };
 
 type ApprovalChoice = {
@@ -227,6 +237,8 @@ export function ChatComposer({
   placeholder = 'Start by typing...',
   models = [],
   dictation = '',
+  attachments = [],
+  onRemoveAttachment,
   onSend,
   onModelChange,
   onAttach,
@@ -243,6 +255,8 @@ export function ChatComposer({
   tray = true,
   thinking = 'default',
   onThinkingChange,
+  streaming = false,
+  onStop,
 }: ChatComposerProps) {
   const { session, state } = useAgentSession({
     models,
@@ -348,6 +362,14 @@ export function ChatComposer({
     addBtnRef.current?.focus();
   };
 
+  const openFolderPicker = () => {
+    if (folders.length > 0 && !foot) {
+      toggleMenu('folder');
+      return;
+    }
+    onAttach?.('folder');
+  };
+
   const selectModel = (next: ChatModel) => {
     if (next.id !== model?.id) setModelMorphed(true);
     session.selectModel(next);
@@ -402,10 +424,11 @@ export function ChatComposer({
     inputRef.current?.focus();
   };
 
-  const canSend = session.canSend();
+  const canSend = session.canSend(attachments.length > 0);
 
   const send = () => {
-    if (session.send()) {
+    if (streaming) return;
+    if (session.send(attachments.length > 0)) {
       inputRef.current?.focus();
     }
   };
@@ -442,6 +465,8 @@ export function ChatComposer({
     THINKING_OPTIONS.find((option) => option.id === thinking) ??
     THINKING_OPTIONS[0];
   const ModelLogo = model?.Logo;
+  const activeFolder = folder ?? selectedFolder;
+  const canChooseFolder = folders.length > 0 || Boolean(onAttach);
 
   const closeAndRestore =
     (ref: RefObject<HTMLButtonElement | null>) => (restoreFocus: boolean) => {
@@ -460,6 +485,41 @@ export function ChatComposer({
         onKeyDown={handleBodyKeyDown}
       >
         <div className="ui-ccc__write" onPointerDown={handleWritePointerDown}>
+          {attachments.length > 0 && (
+            <ul className="ui-ccc__attachments" aria-label="Attached files">
+              {attachments.map((attachment, index) => (
+                <li
+                  key={`${attachment.name}-${index}`}
+                  className="ui-ccc__attachment"
+                >
+                  <span className="ui-ccc__attachment-icon" aria-hidden="true">
+                    <AttachIcon />
+                  </span>
+                  <span
+                    className="ui-ccc__attachment-name"
+                    title={attachment.name}
+                    dir="auto"
+                  >
+                    {attachment.name}
+                  </span>
+                  <span className="ui-ccc__attachment-size">
+                    {formatBytes(attachment.size)}
+                  </span>
+                  {onRemoveAttachment && (
+                    <button
+                      type="button"
+                      className="ui-ccc__attachment-remove"
+                      aria-label={`Remove ${attachment.name}`}
+                      title="Remove file"
+                      onClick={() => onRemoveAttachment(index)}
+                    >
+                      <CloseIcon />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="ui-ccc__field">
             <textarea
               ref={mirrorRef}
@@ -579,15 +639,27 @@ export function ChatComposer({
                 >
                   <MicIcon />
                 </button>
-                <button
-                  type="button"
-                  className="ui-ccc__send"
-                  aria-label="Send message"
-                  disabled={!canSend}
-                  onClick={send}
-                >
-                  <ArrowUpIcon />
-                </button>
+                {streaming ? (
+                  <button
+                    type="button"
+                    className="ui-ccc__send ui-ccc__send--stop"
+                    aria-label="Stop generating"
+                    title="Stop generating"
+                    onClick={onStop}
+                  >
+                    <StopIcon />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="ui-ccc__send"
+                    aria-label="Send message"
+                    disabled={!canSend}
+                    onClick={send}
+                  >
+                    <ArrowUpIcon />
+                  </button>
+                )}
               </div>
               <div
                 className="ui-ccc__group ui-ccc__group--end ui-ccc__group--voice"
@@ -628,25 +700,33 @@ export function ChatComposer({
             </div>
           ) : (
             <div className="ui-ccc__foot">
-              {folders.length > 0 && (
+              {canChooseFolder && (
                 <button
                   ref={folderBtnRef}
                   type="button"
                   className="ui-ccc__row ui-ccc__row--folder"
-                  aria-haspopup="listbox"
-                  aria-expanded={openMenu === 'folder'}
-                  onClick={() => toggleMenu('folder')}
-                  onKeyDown={handleButtonKeyDown('folder')}
+                  aria-haspopup={folders.length > 0 ? 'listbox' : undefined}
+                  aria-expanded={
+                    folders.length > 0 ? openMenu === 'folder' : undefined
+                  }
+                  onClick={openFolderPicker}
+                  onKeyDown={
+                    folders.length > 0
+                      ? handleButtonKeyDown('folder')
+                      : undefined
+                  }
                 >
                   <span className="ui-ccc__folder" aria-hidden="true">
                     <FolderColorIcon />
                   </span>
                   <span
                     className="ui-ccc__row-label"
-                    title={selectedFolder ?? undefined}
+                    title={activeFolder ?? undefined}
                     dir="auto"
                   >
-                    {selectedFolder ?? 'Work in a folder'}
+                    {activeFolder
+                      ? `Working in ${activeFolder}`
+                      : 'Work in a folder'}
                   </span>
                 </button>
               )}
@@ -815,7 +895,7 @@ export function ChatComposer({
                   id: name,
                   label: name,
                   icon: <FolderIcon />,
-                  checked: name === selectedFolder,
+                  checked: name === activeFolder,
                 })),
               },
             ]}
@@ -1439,6 +1519,14 @@ function ChevronIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function StopIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
     </svg>
   );
 }

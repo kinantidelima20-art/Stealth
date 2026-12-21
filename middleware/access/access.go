@@ -74,6 +74,7 @@ func AreaForPath(path string) string {
 		return AdminArea
 	case path == "/dashboard" ||
 		path == "/agent" ||
+		strings.HasPrefix(path, "/agent/") ||
 		path == "/storage" ||
 		strings.HasPrefix(path, "/storage/") ||
 		path == "/deployments" ||

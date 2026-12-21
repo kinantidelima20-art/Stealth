@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"time"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -12,6 +14,7 @@ import (
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/jobs"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -42,6 +45,16 @@ func Options() laravel.Options {
 		Migrations: migrations.All,
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
+		Jobs:       jobs.All,
+
+		Ticks: []laravel.Tick{
+			{
+				Name:        "recover-orphaned-streams",
+				Every:       30 * time.Second,
+				Immediately: true,
+				Run:         jobs.RecoverOrphanedStreams,
+			},
+		},
 
 		Services: laravel.BuildServices(services.New),
 	}

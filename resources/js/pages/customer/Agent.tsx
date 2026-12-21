@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import 'highlight.js/styles/github-dark.css';
 import {
   AlertCircle,
   Brain,
@@ -10,6 +11,7 @@ import {
   Eye,
   LoaderCircle,
   MessageSquare,
+  Paperclip,
   Pencil,
   Plus,
   RotateCcw,
@@ -23,6 +25,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
 
@@ -33,16 +36,18 @@ import {
   type ThinkingMode,
 } from '../../components/ui/chat-composer';
 import AppLayout from '../../layouts/AppLayout';
+import { renderMarkdown } from '../../lib/agent-markdown';
 import { cn, postJSON } from '../../lib/utils';
 import {
   AGENT_APPS,
   AGENT_CONNECTED_APPS,
   AGENT_DICTATION,
-  AGENT_FOLDERS,
 } from './agent-products';
+import './agent-markdown.css';
 
 type ThreadRow = {
   id: number;
+  public_id?: string;
   title: string;
   model_id?: number;
   updated_at: string;
@@ -66,31 +71,114 @@ type ArtifactRow = {
   created_at: string;
 };
 
+type AttachmentRow = {
+  name: string;
+  size: number;
+};
+
+type PendingAttachment = AttachmentRow & {
+  content: string;
+};
+
 type MessageRow = {
   id: number;
   role: string;
   content: string;
   thinking?: string;
+  status?: string;
+  error_message?: string;
   model_name: string;
   created_at: string;
   artifacts: ArtifactRow[];
+  attachments?: AttachmentRow[];
 };
 
 type AgentProps = {
   threads?: ThreadRow[];
+  hasMoreThreads?: boolean;
   activeThread?: ThreadRow | null;
   messages?: MessageRow[];
+  hasMoreMessages?: boolean;
   models?: ModelOption[];
   defaultModelId?: number;
 };
 
 type Notice = { tone: 'error' | 'success'; text: string };
 
+// toolLabel is the progress line shown while the agent runs one site tool.
+function toolLabel(name: string): string {
+  switch (name) {
+    case 'write_file':
+      return 'Writing site files…';
+    case 'read_file':
+      return 'Reading site files…';
+    case 'list_files':
+      return 'Checking site files…';
+    case 'publish_site':
+      return 'Publishing the site…';
+    default:
+      return 'Working on the site…';
+  }
+}
+
 const EMPTY_THREADS: ThreadRow[] = [];
 const EMPTY_MESSAGES: MessageRow[] = [];
 const EMPTY_MODELS: ModelOption[] = [];
 
 const THINKING_STORAGE_KEY = 'stealth.agent.thinking';
+const STREAM_RECONNECT_ATTEMPTS = 6;
+const MAX_ATTACHMENTS = 10;
+const MAX_ATTACHMENT_BYTES = 1 << 20;
+const MAX_ATTACHMENT_TOTAL_BYTES = 4 << 20;
+
+function isTextFile(bytes: Uint8Array): boolean {
+  const sample = bytes;
+  if (sample.includes(0)) return false;
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(sample);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function previewCSP(html: string): string {
+  const meta =
+    `<meta http-equiv="Content-Security-Policy" content="` +
+    `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; ` +
+    `img-src data: blob:; font-src data:; media-src data: blob:; ` +
+    `connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'">`;
+  if (/<head[^>]*>/i.test(html)) {
+    return html.replace(/<head[^>]*>/i, (match) => match + meta);
+  }
+  if (/<html[^>]*>/i.test(html)) {
+    return html.replace(
+      /<html[^>]*>/i,
+      (match) => `${match}<head>${meta}</head>`,
+    );
+  }
+  return meta + html;
+}
+
+function waitForReconnect(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    let timer = 0;
+    const finish = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', finish);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') finish();
+    };
+    timer = window.setTimeout(finish, ms);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', finish);
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
 
 function initialThinkingMode(): ThinkingMode {
   try {
@@ -114,6 +202,12 @@ const interFont = {
   '--aui-font':
     "'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif",
 } as CSSProperties;
+
+function threadHref(thread: ThreadRow): string {
+  return thread.public_id
+    ? `/agent/chat/${thread.public_id}`
+    : `/agent?thread=${thread.id}`;
+}
 
 function latestArtifact(messages: MessageRow[]): ArtifactRow | null {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -161,20 +255,29 @@ async function readEventStream(
 
 export default function Agent({
   threads = EMPTY_THREADS,
+  hasMoreThreads = false,
   activeThread = null,
   messages: initialMessages = EMPTY_MESSAGES,
+  hasMoreMessages = false,
   models = EMPTY_MODELS,
 }: AgentProps) {
   const [threadList, setThreadList] = useState<ThreadRow[]>(threads);
+  const [moreThreads, setMoreThreads] = useState(hasMoreThreads);
+  const [threadsPage, setThreadsPage] = useState(1);
+  const [loadingMoreThreads, setLoadingMoreThreads] = useState(false);
   const [currentThread, setCurrentThread] = useState<ThreadRow | null>(
     activeThread,
   );
   const [messages, setMessages] = useState<MessageRow[]>(initialMessages);
+  const [moreMessages, setMoreMessages] = useState(hasMoreMessages);
+  const [loadingMoreMessages, setLoadingMoreMessages] = useState(false);
   const [artifact, setArtifact] = useState<ArtifactRow | null>(() =>
     latestArtifact(initialMessages),
   );
   const [notice, setNotice] = useState<Notice | null>(null);
   const [streaming, setStreaming] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [toolStatus, setToolStatus] = useState<string | null>(null);
   const [selectedModelId, setSelectedModelId] = useState<number>(
     () => models[0]?.id ?? 0,
   );
@@ -183,18 +286,58 @@ export default function Agent({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editValue, setEditValue] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [pendingAttachments, setPendingAttachments] = useState<
+    PendingAttachment[]
+  >([]);
+  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
+  const activeThreadIdRef = useRef<number | null>(activeThread?.id ?? null);
+  const stoppingRef = useRef(false);
+  const skipAutoScrollRef = useRef(false);
 
   useEffect(() => {
     streamAbortRef.current?.abort();
     streamAbortRef.current = null;
+    stoppingRef.current = false;
     setStreaming(false);
+    setReconnecting(false);
+    setMoreThreads(hasMoreThreads);
+    setThreadsPage(1);
+    setMoreMessages(hasMoreMessages);
+    activeThreadIdRef.current = activeThread?.id ?? null;
     setThreadList(threads);
     setCurrentThread(activeThread);
     setMessages(initialMessages);
     setArtifact(latestArtifact(initialMessages));
-    setNotice(null);
+    setPendingAttachments([]);
+    setSelectedFolder(null);
+    if (activeThread) {
+      window.history.replaceState({}, '', threadHref(activeThread));
+    }
+    const last = initialMessages[initialMessages.length - 1];
+    const failedNotice =
+      last?.role === 'assistant' &&
+      last.status === 'error' &&
+      last.error_message
+        ? last.error_message
+        : null;
+    setNotice(failedNotice ? { tone: 'error', text: failedNotice } : null);
+    if (
+      activeThread &&
+      last?.role === 'assistant' &&
+      last.status === 'streaming'
+    ) {
+      setStreaming(true);
+      void runStream(
+        `/agent/threads/${activeThread.id}/stream`,
+        undefined,
+        last.id,
+      );
+    }
   }, [threads, activeThread, initialMessages]);
 
   useEffect(
@@ -205,8 +348,16 @@ export default function Agent({
   );
 
   useEffect(() => {
+    if (skipAutoScrollRef.current) {
+      skipAutoScrollRef.current = false;
+      return;
+    }
     bottomRef.current?.scrollIntoView({ block: 'end' });
   }, [messages, streaming]);
+
+  useEffect(() => {
+    if (pendingAttachments.length === 0) setSelectedFolder(null);
+  }, [pendingAttachments.length]);
 
   const orderedModels = useMemo(() => {
     const preferred = currentThread?.model_id ?? 0;
@@ -254,10 +405,14 @@ export default function Agent({
 
   function startNewChat() {
     if (streaming) return;
+    activeThreadIdRef.current = null;
     setCurrentThread(null);
     setMessages([]);
+    setMoreMessages(false);
     setArtifact(null);
     setNotice(null);
+    setPendingAttachments([]);
+    setSelectedFolder(null);
     window.history.replaceState({}, '', '/agent');
   }
 
@@ -270,8 +425,10 @@ export default function Agent({
         current.filter((item) => item.id !== thread.id),
       );
       if (currentThread?.id === thread.id) {
+        activeThreadIdRef.current = null;
         setCurrentThread(null);
         setMessages([]);
+        setMoreMessages(false);
         setArtifact(null);
         window.history.replaceState({}, '', '/agent');
       }
@@ -279,6 +436,111 @@ export default function Agent({
       setNotice({
         tone: 'error',
         text: error instanceof Error ? error.message : 'Could not delete chat.',
+      });
+    }
+  }
+
+  async function loadMoreMessages() {
+    if (!currentThread || loadingMoreMessages || messages.length === 0) return;
+    const before = messages[0].id;
+    if (before <= 0) return;
+    setLoadingMoreMessages(true);
+    try {
+      const response = await fetch(
+        `/agent/threads/${currentThread.id}/messages?before=${before}`,
+        {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        },
+      );
+      if (!response.ok) throw new Error('Could not load earlier messages.');
+      const data = (await response.json()) as {
+        messages?: MessageRow[];
+        has_more?: boolean;
+      };
+      const older = (data.messages ?? []).map((message) => ({
+        ...message,
+        artifacts: message.artifacts ?? [],
+        attachments: message.attachments ?? [],
+      }));
+      const scroll = scrollRef.current;
+      const oldHeight = scroll?.scrollHeight ?? 0;
+      skipAutoScrollRef.current = true;
+      setMessages((current) => {
+        const existing = new Set(current.map((item) => item.id));
+        return [...older.filter((item) => !existing.has(item.id)), ...current];
+      });
+      setMoreMessages(Boolean(data.has_more));
+      window.requestAnimationFrame(() => {
+        if (scroll) scroll.scrollTop += scroll.scrollHeight - oldHeight;
+      });
+    } catch (error) {
+      setNotice({
+        tone: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Could not load earlier messages.',
+      });
+    } finally {
+      setLoadingMoreMessages(false);
+    }
+  }
+
+  async function loadMoreThreads() {
+    if (loadingMoreThreads || !moreThreads) return;
+    setLoadingMoreThreads(true);
+    try {
+      const response = await fetch(`/agent/threads?page=${threadsPage + 1}`, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error('Could not load more chats.');
+      const data = (await response.json()) as {
+        threads?: ThreadRow[];
+        has_more?: boolean;
+      };
+      setThreadList((current) => {
+        const existing = new Set(current.map((item) => item.id));
+        return [
+          ...current,
+          ...(data.threads ?? []).filter((item) => !existing.has(item.id)),
+        ];
+      });
+      setThreadsPage((page) => page + 1);
+      setMoreThreads(Boolean(data.has_more));
+    } catch (error) {
+      setNotice({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Could not load chats.',
+      });
+    } finally {
+      setLoadingMoreThreads(false);
+    }
+  }
+
+  async function stopGeneration() {
+    const threadId = activeThreadIdRef.current;
+    if (threadId === null) {
+      setNotice({
+        tone: 'error',
+        text: 'The chat is still starting. Try again in a moment.',
+      });
+      return;
+    }
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
+    window.setTimeout(() => {
+      stoppingRef.current = false;
+    }, 3000);
+    try {
+      await postJSON(`/agent/threads/${threadId}/stop`, {});
+    } catch (error) {
+      stoppingRef.current = false;
+      setNotice({
+        tone: 'error',
+        text:
+          error instanceof Error ? error.message : 'Could not stop the reply.',
       });
     }
   }
@@ -294,175 +556,389 @@ export default function Agent({
     streamAbortRef.current = controller;
     const active = () =>
       !controller.signal.aborted && streamAbortRef.current === controller;
+    const isPost = body !== undefined;
     let started = false;
     let failed = false;
     let finished = false;
+    let reloaded = false;
+    let useInitial = true;
+    let reconnectAttempt = 0;
+    let currentAssistantId = assistantId;
+    let pendingToken = '';
+    let pendingThinking = '';
+    let frame: number | null = null;
 
-    const applySavedUser = (savedUser: MessageRow) => {
-      const savedUserRow = {
-        ...savedUser,
-        artifacts: savedUser.artifacts ?? [],
-      };
+    const normalizeMessage = (message: MessageRow): MessageRow => ({
+      ...message,
+      artifacts: message.artifacts ?? [],
+      attachments: message.attachments ?? [],
+    });
+
+    const clearPending = () => {
+      pendingToken = '';
+      pendingThinking = '';
+      setToolStatus(null);
+      if (frame !== null) {
+        window.cancelAnimationFrame(frame);
+        frame = null;
+      }
+    };
+
+    const flushPending = () => {
+      if (frame !== null) {
+        window.cancelAnimationFrame(frame);
+        frame = null;
+      }
+      const token = pendingToken;
+      const thinking = pendingThinking;
+      pendingToken = '';
+      pendingThinking = '';
+      if (!token && !thinking) return;
+      const targetId = currentAssistantId;
       setMessages((current) =>
         current.map((item) =>
-          item.id === (userTempId ?? savedUser.id) ? savedUserRow : item,
+          item.id === targetId
+            ? {
+                ...item,
+                content: item.content + token,
+                thinking: (item.thinking ?? '') + thinking,
+              }
+            : item,
         ),
       );
     };
 
+    const queueDelta = (kind: 'token' | 'thinking', text: string) => {
+      if (!text) return;
+      if (kind === 'token') pendingToken += text;
+      else pendingThinking += text;
+      if (frame === null) {
+        frame = window.requestAnimationFrame(flushPending);
+      }
+    };
+
+    const replaceAssistant = (message: MessageRow) => {
+      const previousId = currentAssistantId;
+      const next = normalizeMessage(message);
+      setMessages((current) =>
+        current.map((item) => (item.id === previousId ? next : item)),
+      );
+      currentAssistantId = next.id;
+    };
+
+    const applySavedUser = (savedUser: MessageRow) => {
+      const savedUserRow = normalizeMessage(savedUser);
+      const targetId = userTempId ?? savedUser.id;
+      setMessages((current) =>
+        current.map((item) => (item.id === targetId ? savedUserRow : item)),
+      );
+    };
+
     const applySavedThread = (savedThread: ThreadRow) => {
+      activeThreadIdRef.current = savedThread.id;
       setCurrentThread(savedThread);
       setThreadList((current) => [
         savedThread,
         ...current.filter((item) => item.id !== savedThread.id),
       ]);
-      window.history.replaceState({}, '', `/agent?thread=${savedThread.id}`);
+      window.history.replaceState({}, '', threadHref(savedThread));
+    };
+
+    const handleEvent = (event: string, data: string) => {
+      if (!active() || finished || failed) return;
+      if (event === 'start' || event === 'snapshot') {
+        clearPending();
+        try {
+          const payload = JSON.parse(data) as {
+            thread?: ThreadRow;
+            message?: MessageRow;
+            user_message?: MessageRow;
+          };
+          if (payload.user_message) applySavedUser(payload.user_message);
+          if (payload.thread) applySavedThread(payload.thread);
+          if (payload.message) replaceAssistant(payload.message);
+        } catch {
+          // Ignore a malformed start event and keep the stream alive.
+        }
+        return;
+      }
+      if (event === 'tool') {
+        try {
+          const payload = JSON.parse(data) as {
+            name?: string;
+            status?: string;
+          };
+          setToolStatus(
+            payload.status === 'running' ? toolLabel(payload.name ?? '') : null,
+          );
+        } catch {
+          // Ignore a malformed tool event and keep the stream alive.
+        }
+        return;
+      }
+      if (event === 'token' || event === 'thinking') {
+        try {
+          const payload = JSON.parse(data) as { text?: string };
+          if (payload.text) queueDelta(event, payload.text);
+        } catch {
+          // Ignore a malformed delta event and keep the stream alive.
+        }
+        return;
+      }
+      if (event === 'error') {
+        failed = true;
+        clearPending();
+        let text = 'The model request failed.';
+        let payload: {
+          message?: string;
+          thread?: ThreadRow;
+          user_message?: MessageRow;
+          assistant?: MessageRow;
+        } = {};
+        try {
+          payload = JSON.parse(data);
+          if (payload.message) text = payload.message;
+        } catch {
+          // Use the fallback message.
+        }
+        setNotice({ tone: 'error', text });
+        if (payload.user_message) applySavedUser(payload.user_message);
+        if (payload.thread) applySavedThread(payload.thread);
+        if (payload.assistant) {
+          replaceAssistant(payload.assistant);
+        } else {
+          const targetId = currentAssistantId;
+          setMessages((current) =>
+            current.filter((item) => item.id !== targetId),
+          );
+        }
+        return;
+      }
+      if (event === 'done') {
+        finished = true;
+        clearPending();
+        try {
+          const payload = JSON.parse(data) as {
+            thread?: ThreadRow;
+            message?: MessageRow;
+            user_message?: MessageRow;
+          };
+          if (payload.user_message) applySavedUser(payload.user_message);
+          if (payload.message) {
+            const finalMessage = normalizeMessage(payload.message);
+            replaceAssistant(finalMessage);
+            if (finalMessage.artifacts.length > 0) {
+              setArtifact(
+                finalMessage.artifacts[finalMessage.artifacts.length - 1],
+              );
+            }
+          }
+          if (payload.thread) applySavedThread(payload.thread);
+        } catch {
+          setNotice({
+            tone: 'error',
+            text: 'Could not read the final response.',
+          });
+        }
+      }
     };
 
     try {
-      const response = await fetch(url, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          Accept: 'text/event-stream',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+      while (active() && !finished && !failed && !reloaded) {
+        try {
+          if (!useInitial && activeThreadIdRef.current === null) {
+            throw new Error('The model response ended unexpectedly.');
+          }
+          const requestURL = useInitial
+            ? url
+            : `/agent/threads/${activeThreadIdRef.current}/stream`;
+          const requestBody = useInitial ? body : undefined;
+          const isGet = requestBody === undefined;
+          const response = await fetch(requestURL, {
+            method: isGet ? 'GET' : 'POST',
+            credentials: 'same-origin',
+            headers: {
+              Accept: 'text/event-stream',
+              ...(isGet ? {} : { 'Content-Type': 'application/json' }),
+            },
+            body: isGet ? undefined : JSON.stringify(requestBody),
+            signal: controller.signal,
+          });
 
-      if (!active()) return;
-      if (!response.ok) {
-        const data = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(data.error ?? 'Request failed.');
-      }
-      if (!response.body) {
-        throw new Error('The response stream is unavailable.');
-      }
-      started = true;
-
-      await readEventStream(response.body, (event, data) => {
-        if (!active() || finished) return;
-        if (event === 'token') {
-          try {
-            const payload = JSON.parse(data) as { text?: string };
-            if (payload.text) {
-              setMessages((current) =>
-                current.map((item) =>
-                  item.id === assistantId
-                    ? { ...item, content: item.content + payload.text }
-                    : item,
-                ),
-              );
-            }
-          } catch {
-            // Ignore a malformed token event and keep the stream alive.
+          if (!active()) return;
+          if (response.status === 204) {
+            reloaded = true;
+            router.reload();
+            break;
           }
-          return;
-        }
-        if (event === 'thinking') {
-          try {
-            const payload = JSON.parse(data) as { text?: string };
-            if (payload.text) {
-              setMessages((current) =>
-                current.map((item) =>
-                  item.id === assistantId
-                    ? {
-                        ...item,
-                        thinking: (item.thinking ?? '') + payload.text,
-                      }
-                    : item,
-                ),
-              );
-            }
-          } catch {
-            // Ignore a malformed thinking event and keep the stream alive.
-          }
-          return;
-        }
-        if (event === 'error') {
-          failed = true;
-          let text = 'The model request failed.';
-          let payload: {
-            message?: string;
-            thread?: ThreadRow;
-            user_message?: MessageRow;
-          } = {};
-          try {
-            payload = JSON.parse(data);
-            if (payload.message) text = payload.message;
-          } catch {
-            // Use the fallback message.
-          }
-          setNotice({ tone: 'error', text });
-          if (payload.user_message) applySavedUser(payload.user_message);
-          if (payload.thread) applySavedThread(payload.thread);
-          setMessages((current) =>
-            current.filter((item) => item.id !== assistantId),
-          );
-          return;
-        }
-        if (event === 'done') {
-          finished = true;
-          try {
-            const payload = JSON.parse(data) as {
-              thread?: ThreadRow;
-              message?: MessageRow;
-              user_message?: MessageRow;
+          if (!response.ok) {
+            const data = (await response.json().catch(() => ({}))) as {
+              error?: string;
             };
-            if (payload.user_message) applySavedUser(payload.user_message);
-            if (payload.message) {
-              const finalMessage = {
-                ...payload.message,
-                artifacts: payload.message.artifacts ?? [],
-              };
-              setMessages((current) =>
-                current.map((item) =>
-                  item.id === assistantId ? finalMessage : item,
-                ),
-              );
-              if (finalMessage.artifacts.length > 0) {
-                setArtifact(
-                  finalMessage.artifacts[finalMessage.artifacts.length - 1],
-                );
-              }
-            }
-            if (payload.thread) applySavedThread(payload.thread);
-          } catch {
-            setNotice({
-              tone: 'error',
-              text: 'Could not read the final response.',
-            });
+            const failure = new Error(
+              data.error ?? 'Request failed.',
+            ) as Error & { status?: number };
+            failure.status = response.status;
+            throw failure;
           }
+          if (!response.body) {
+            throw new Error('The response stream is unavailable.');
+          }
+          started = true;
+          setReconnecting(false);
+          await readEventStream(response.body, handleEvent);
+          if (!active()) return;
+          if (!finished && !failed) {
+            throw new Error('The model response ended unexpectedly.');
+          }
+        } catch (error) {
+          if (!active()) return;
+          if (error instanceof DOMException && error.name === 'AbortError') {
+            return;
+          }
+          flushPending();
+          const status = (error as Error & { status?: number }).status;
+          const threadId = activeThreadIdRef.current;
+          const retryable =
+            useInitial && isPost
+              ? status === undefined
+              : status === undefined || status === 429 || status >= 500;
+          if (
+            threadId === null ||
+            !retryable ||
+            reconnectAttempt >= STREAM_RECONNECT_ATTEMPTS
+          ) {
+            throw error;
+          }
+          useInitial = false;
+          reconnectAttempt += 1;
+          setReconnecting(true);
+          await waitForReconnect(
+            Math.min(1000 * 2 ** (reconnectAttempt - 1), 8000),
+            controller.signal,
+          );
+          if (!active()) return;
         }
-      });
+      }
 
-      if (!active()) return;
-      if (!started) throw new Error('Request failed.');
+      if (!active() || reloaded) return;
       if (!finished && !failed) {
         throw new Error('The model response ended unexpectedly.');
       }
     } catch (error) {
       if (!active()) return;
+      flushPending();
       setNotice({
         tone: 'error',
         text: error instanceof Error ? error.message : 'Request failed.',
       });
+      const targetId = currentAssistantId;
       setMessages((current) =>
-        current.filter((item) =>
-          item.id === assistantId || (!started && item.id === userTempId)
-            ? false
-            : true,
-        ),
+        current.filter((item) => {
+          if (!started && item.id === userTempId) return false;
+          if (item.id === targetId) {
+            return item.content !== '' || (item.thinking ?? '') !== '';
+          }
+          return true;
+        }),
       );
     } finally {
+      clearPending();
       if (streamAbortRef.current === controller) {
         streamAbortRef.current = null;
+        stoppingRef.current = false;
         setStreaming(false);
+        setReconnecting(false);
       }
     }
+  }
+
+  async function addFiles(files: File[], fromFolder: boolean) {
+    if (files.length === 0) return;
+    if (fromFolder) {
+      files.sort((a, b) =>
+        (a.webkitRelativePath || a.name).localeCompare(
+          b.webkitRelativePath || b.name,
+        ),
+      );
+    }
+    const folderName =
+      fromFolder && files[0]
+        ? (files[0].webkitRelativePath || '').split('/')[0] || 'Folder'
+        : null;
+    let count = pendingAttachments.length;
+    let total = pendingAttachments.reduce((sum, item) => sum + item.size, 0);
+    const accepted: PendingAttachment[] = [];
+    let skipped = 0;
+    for (const file of files) {
+      const name = fromFolder
+        ? file.webkitRelativePath || file.name
+        : file.name;
+      if (
+        count >= MAX_ATTACHMENTS ||
+        file.size > MAX_ATTACHMENT_BYTES ||
+        total + file.size > MAX_ATTACHMENT_TOTAL_BYTES
+      ) {
+        skipped += 1;
+        continue;
+      }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!isTextFile(bytes)) {
+          skipped += 1;
+          continue;
+        }
+        accepted.push({ name, size: bytes.byteLength, content: '' });
+        accepted[accepted.length - 1].content = new TextDecoder().decode(bytes);
+        count += 1;
+        total += bytes.byteLength;
+      } catch {
+        skipped += 1;
+      }
+    }
+    if (accepted.length > 0) {
+      setPendingAttachments((current) => [...current, ...accepted]);
+      if (folderName) setSelectedFolder(folderName);
+      setNotice(null);
+    }
+    if (skipped > 0) {
+      setNotice({
+        tone: 'error',
+        text: `Skipped ${skipped} unsupported or oversized file(s). You can attach up to ${MAX_ATTACHMENTS} text files, 1 MB each and 4 MB total.`,
+      });
+    }
+  }
+
+  function handleFileInput(
+    input: HTMLInputElement | null,
+    fromFolder: boolean,
+  ) {
+    if (!input) return;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    void addFiles(files, fromFolder);
+  }
+
+  function pickFiles() {
+    const input = fileInputRef.current;
+    if (!input) return;
+    input.value = '';
+    input.click();
+  }
+
+  function pickFolder() {
+    const input = folderInputRef.current;
+    if (!input) return;
+    input.value = '';
+    input.setAttribute('webkitdirectory', '');
+    input.setAttribute('directory', '');
+    input.click();
+  }
+
+  function removeAttachment(index: number) {
+    setPendingAttachments((current) =>
+      current.filter((_, itemIndex) => itemIndex !== index),
+    );
   }
 
   async function sendMessage(message: string, details: { model: string }) {
@@ -470,10 +946,12 @@ export default function Agent({
     const modelId = Number(details.model) || 0;
     if (modelId === 0) return;
     const modelOption = models.find((model) => model.id === modelId);
+    const outgoing = pendingAttachments;
     const stamp = Date.now();
     const userId = -stamp;
     const assistantId = -stamp - 1;
     const now = new Date().toISOString();
+    const attachmentRows = outgoing.map(({ name, size }) => ({ name, size }));
 
     setMessages((current) => [
       ...current,
@@ -484,6 +962,7 @@ export default function Agent({
         model_name: '',
         created_at: now,
         artifacts: [],
+        attachments: attachmentRows,
       },
       {
         id: assistantId,
@@ -494,6 +973,8 @@ export default function Agent({
         artifacts: [],
       },
     ]);
+    setPendingAttachments([]);
+    setSelectedFolder(null);
     setNotice(null);
     setStreaming(true);
 
@@ -504,6 +985,7 @@ export default function Agent({
         model_id: modelId,
         content: message,
         thinking: thinkingMode,
+        attachments: outgoing.map(({ name, content }) => ({ name, content })),
       },
       assistantId,
       userId,
@@ -579,6 +1061,39 @@ export default function Agent({
     );
   }
 
+  async function retryLast() {
+    if (streaming || !currentThread || messages.length === 0) return;
+    const last = messages[messages.length - 1];
+    if (last.role === 'assistant' && last.id > 0) {
+      await regenerate(last);
+      return;
+    }
+    const retained =
+      last.role === 'assistant' ? messages.slice(0, -1) : messages;
+    const stamp = Date.now();
+    const assistantId = -stamp;
+    const now = new Date().toISOString();
+    setMessages([
+      ...retained,
+      {
+        id: assistantId,
+        role: 'assistant',
+        content: '',
+        model_name: last.model_name,
+        created_at: now,
+        artifacts: [],
+      },
+    ]);
+    setArtifact(latestArtifact(retained));
+    setNotice(null);
+    setStreaming(true);
+    await runStream(
+      `/agent/threads/${currentThread.id}/regenerate`,
+      { model_id: selectedModelId, thinking: thinkingMode },
+      assistantId,
+    );
+  }
+
   async function copyMessage(message: MessageRow) {
     try {
       await navigator.clipboard.writeText(message.content);
@@ -593,23 +1108,58 @@ export default function Agent({
 
   const hasConversation = messages.length > 0;
   const hasThreads = threadList.length > 0;
+  const lastMessage = messages[messages.length - 1];
+  const canRetry =
+    currentThread !== null &&
+    !streaming &&
+    lastMessage !== undefined &&
+    (lastMessage.role === 'user' ||
+      lastMessage.status === 'error' ||
+      lastMessage.status === 'cancelled');
 
   const composer = (
-    <ChatComposer
-      key={currentThread?.id ?? 'new'}
-      models={chatModels}
-      folders={AGENT_FOLDERS}
-      apps={AGENT_APPS}
-      connectedApps={AGENT_CONNECTED_APPS}
-      dictation={AGENT_DICTATION}
-      placeholder={
-        streaming ? 'Waiting for the response...' : 'Start by typing...'
-      }
-      thinking={thinkingMode}
-      onThinkingChange={changeThinkingMode}
-      onModelChange={(model) => setSelectedModelId(Number(model.id) || 0)}
-      onSend={(message, details) => void sendMessage(message, details)}
-    />
+    <>
+      <ChatComposer
+        key={currentThread?.id ?? 'new'}
+        models={chatModels}
+        folder={selectedFolder}
+        attachments={pendingAttachments.map(({ name, size }) => ({
+          name,
+          size,
+        }))}
+        onRemoveAttachment={removeAttachment}
+        apps={AGENT_APPS}
+        connectedApps={AGENT_CONNECTED_APPS}
+        dictation={AGENT_DICTATION}
+        placeholder={
+          streaming ? 'Waiting for the response...' : 'Start by typing...'
+        }
+        thinking={thinkingMode}
+        onThinkingChange={changeThinkingMode}
+        onAttach={(item) => {
+          if (item === 'files') pickFiles();
+          if (item === 'folder') pickFolder();
+        }}
+        onModelChange={(model) => setSelectedModelId(Number(model.id) || 0)}
+        onSend={(message, details) => void sendMessage(message, details)}
+        streaming={streaming}
+        onStop={() => void stopGeneration()}
+      />
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(event) => handleFileInput(event.currentTarget, false)}
+      />
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(event) => handleFileInput(event.currentTarget, true)}
+      />
+    </>
   );
 
   return (
@@ -634,6 +1184,16 @@ export default function Agent({
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">{notice.text}</span>
+          {canRetry && (
+            <button
+              type="button"
+              onClick={() => void retryLast()}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-current/20 px-2 text-xs font-medium outline-none hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <RotateCcw className="size-3" aria-hidden="true" />
+              Retry
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setNotice(null)}
@@ -642,6 +1202,26 @@ export default function Agent({
           >
             <X className="size-3.5" aria-hidden="true" />
           </button>
+        </div>
+      )}
+
+      {reconnecting && (
+        <div
+          role="status"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground"
+        >
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+          Reconnecting…
+        </div>
+      )}
+
+      {toolStatus && (
+        <div
+          role="status"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground"
+        >
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+          {toolStatus}
         </div>
       )}
 
@@ -699,7 +1279,7 @@ export default function Agent({
                       )}
                     >
                       <Link
-                        href={`/agent?thread=${thread.id}`}
+                        href={threadHref(thread)}
                         className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <MessageSquare
@@ -721,6 +1301,16 @@ export default function Agent({
                     </div>
                   );
                 })}
+                {moreThreads && (
+                  <button
+                    type="button"
+                    onClick={() => void loadMoreThreads()}
+                    disabled={loadingMoreThreads}
+                    className="mt-1 w-full rounded-md px-2 py-2 text-xs font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  >
+                    {loadingMoreThreads ? 'Loading…' : 'Load more chats'}
+                  </button>
+                )}
               </div>
             </aside>
           )}
@@ -737,7 +1327,10 @@ export default function Agent({
                     if (value === 0) {
                       startNewChat();
                     } else {
-                      router.visit(`/agent?thread=${value}`);
+                      const thread = threadList.find(
+                        (item) => item.id === value,
+                      );
+                      if (thread) router.visit(threadHref(thread));
                     }
                   }}
                   className="h-8 min-w-0 flex-1 rounded-md bg-background px-2 text-sm text-foreground ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -771,12 +1364,31 @@ export default function Agent({
             ) : (
               <section className="flex overflow-hidden rounded-xl border border-border bg-background">
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <div className="min-h-0 max-h-[60vh] flex-1 overflow-y-auto">
+                  <div
+                    ref={scrollRef}
+                    className="min-h-0 max-h-[60vh] flex-1 overflow-y-auto"
+                  >
                     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
+                      {moreMessages && currentThread && (
+                        <div className="flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => void loadMoreMessages()}
+                            disabled={loadingMoreMessages}
+                            className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                          >
+                            {loadingMoreMessages
+                              ? 'Loading…'
+                              : 'Load earlier messages'}
+                          </button>
+                        </div>
+                      )}
                       {messages.map((message, index) => {
                         const isUser = message.role === 'user';
                         const streamingNow =
-                          streaming && message.id < 0 && !isUser;
+                          streaming &&
+                          !isUser &&
+                          (message.id < 0 || message.status === 'streaming');
                         const pending = streamingNow && message.content === '';
                         const editing = editingId === message.id;
                         const isLast = index === messages.length - 1;
@@ -840,9 +1452,41 @@ export default function Agent({
                                   )}
                                 >
                                   {isUser ? (
-                                    <p className="whitespace-pre-wrap break-words">
-                                      {message.content}
-                                    </p>
+                                    <>
+                                      {message.content && (
+                                        <p className="whitespace-pre-wrap break-words">
+                                          {message.content}
+                                        </p>
+                                      )}
+                                      {(message.attachments ?? []).length >
+                                        0 && (
+                                        <ul
+                                          aria-label="Attached files"
+                                          className={cn(
+                                            'flex flex-wrap gap-1.5',
+                                            message.content && 'mt-2',
+                                          )}
+                                        >
+                                          {(message.attachments ?? []).map(
+                                            (attachment, attachmentIndex) => (
+                                              <li
+                                                key={`${attachment.name}-${attachmentIndex}`}
+                                                title={attachment.name}
+                                                className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-background/15 px-2 py-1 text-xs text-background"
+                                              >
+                                                <Paperclip
+                                                  className="size-3 shrink-0"
+                                                  aria-hidden="true"
+                                                />
+                                                <span className="truncate">
+                                                  {attachment.name}
+                                                </span>
+                                              </li>
+                                            ),
+                                          )}
+                                        </ul>
+                                      )}
+                                    </>
                                   ) : (
                                     <>
                                       {message.thinking ? (
@@ -864,6 +1508,10 @@ export default function Agent({
                                         <MessageContent
                                           content={message.content}
                                         />
+                                      ) : message.status === 'cancelled' ? (
+                                        <span className="text-muted-foreground">
+                                          Generation stopped.
+                                        </span>
                                       ) : null}
                                     </>
                                   )}
@@ -879,19 +1527,33 @@ export default function Agent({
                                 )}
                               >
                                 {isUser ? (
-                                  <MessageAction
-                                    label="Edit message"
-                                    disabled={streaming}
-                                    onClick={() => {
-                                      setEditingId(message.id);
-                                      setEditValue(message.content);
-                                    }}
-                                  >
-                                    <Pencil
-                                      className="size-3.5"
-                                      aria-hidden="true"
-                                    />
-                                  </MessageAction>
+                                  <>
+                                    <MessageAction
+                                      label="Edit message"
+                                      disabled={streaming}
+                                      onClick={() => {
+                                        setEditingId(message.id);
+                                        setEditValue(message.content);
+                                      }}
+                                    >
+                                      <Pencil
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                    </MessageAction>
+                                    {isLast && currentThread && (
+                                      <MessageAction
+                                        label="Retry response"
+                                        disabled={streaming}
+                                        onClick={() => void retryLast()}
+                                      >
+                                        <RotateCcw
+                                          className="size-3.5"
+                                          aria-hidden="true"
+                                        />
+                                      </MessageAction>
+                                    )}
+                                  </>
                                 ) : (
                                   <>
                                     <MessageAction
@@ -916,7 +1578,12 @@ export default function Agent({
                                     </MessageAction>
                                     {isLast && currentThread && (
                                       <MessageAction
-                                        label="Regenerate reply"
+                                        label={
+                                          message.status === 'error' ||
+                                          message.status === 'cancelled'
+                                            ? 'Retry response'
+                                            : 'Regenerate reply'
+                                        }
                                         disabled={streaming}
                                         onClick={() => void regenerate(message)}
                                       >
@@ -1028,35 +1695,46 @@ function ThinkingBlock({
   );
 }
 
-function MessageContent({ content }: { content: string }) {
-  const blocks = content
-    .split(/(```[\s\S]*?```)/g)
-    .filter((block) => block.length > 0);
+function MarkdownContent({
+  content,
+  className,
+}: {
+  content: string;
+  className?: string;
+}) {
+  const html = useMemo(() => renderMarkdown(content), [content]);
+
+  const handleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const button = (event.target as HTMLElement).closest(
+      'button.md-copy-btn',
+    ) as HTMLButtonElement | null;
+    if (!button) return;
+    const code = button.closest('.md-code')?.querySelector('pre code');
+    if (!code) return;
+    void navigator.clipboard
+      .writeText(code.textContent ?? '')
+      .then(() => {
+        button.textContent = 'Copied';
+        window.setTimeout(() => {
+          button.textContent = 'Copy';
+        }, 1500);
+      })
+      .catch(() => {
+        // Clipboard access can be blocked by the browser.
+      });
+  };
 
   return (
-    <div className="space-y-3">
-      {blocks.map((block, index) => {
-        const match = block.match(/^```([^\n]*)\n?([\s\S]*?)```$/);
-        if (match) {
-          return (
-            <pre
-              key={index}
-              className="overflow-x-auto rounded-lg bg-background p-3 font-mono text-xs leading-5 text-foreground ring-1 ring-border"
-            >
-              <code>{match[2].replace(/\n$/, '')}</code>
-            </pre>
-          );
-        }
-        const text = block.trim();
-        if (!text) return null;
-        return (
-          <p key={index} className="whitespace-pre-wrap break-words">
-            {text}
-          </p>
-        );
-      })}
-    </div>
+    <div
+      className={cn('agent-markdown', className)}
+      onClick={handleClick}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
   );
+}
+
+function MessageContent({ content }: { content: string }) {
+  return <MarkdownContent content={content} />;
 }
 
 function ArtifactPanel({
@@ -1152,8 +1830,9 @@ function ArtifactPanel({
           tab === 'preview' ? (
             <iframe
               title={artifact.title}
-              sandbox="allow-scripts allow-forms allow-modals"
-              srcDoc={artifact.content}
+              sandbox="allow-scripts"
+              referrerPolicy="no-referrer"
+              srcDoc={previewCSP(artifact.content)}
               className="h-full w-full border-0 bg-white"
             />
           ) : (
@@ -1174,41 +1853,9 @@ function ArtifactPanel({
 }
 
 function DocxPreview({ content }: { content: string }) {
-  const lines = content.replace(/\r\n/g, '\n').split('\n');
   return (
-    <div className="space-y-2 text-sm leading-6 text-foreground">
-      {lines.map((raw, index) => {
-        const line = raw.trim();
-        if (!line) return <div key={index} className="h-2" />;
-        const heading = line.match(/^(#{1,3})\s+(.+)$/);
-        if (heading) {
-          const level = heading[1].length;
-          return (
-            <p
-              key={index}
-              className={cn(
-                'font-semibold tracking-tight',
-                level === 1 ? 'text-xl' : level === 2 ? 'text-lg' : 'text-base',
-              )}
-            >
-              {heading[2]}
-            </p>
-          );
-        }
-        const bullet = line.match(/^[-*]\s+(.+)$/);
-        if (bullet) {
-          return (
-            <p key={index} className="pl-4">
-              • {bullet[1]}
-            </p>
-          );
-        }
-        return (
-          <p key={index} className="whitespace-pre-wrap">
-            {line}
-          </p>
-        );
-      })}
+    <div className="md-doc">
+      <MarkdownContent content={content} />
     </div>
   );
 }

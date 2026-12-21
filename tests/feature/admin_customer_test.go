@@ -115,6 +115,30 @@ func TestGuestIntendedCustomerPageIsNotHonouredForAdminLogin(t *testing.T) {
 	}).AssertRedirect("/admin").AssertAuthenticatedAs(&admin)
 }
 
+func TestGuestIntendedAgentThreadIsHonouredForCustomerLogin(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.Get("/agent/chat/01a291ca-515d-7e38-bc6d-50aeb2edb111").AssertRedirect("/login")
+
+	client.Post("/login", url.Values{
+		"email":    {user.Email},
+		"password": {"password"},
+	}).AssertRedirect("/agent/chat/01a291ca-515d-7e38-bc6d-50aeb2edb111").AssertAuthenticatedAs(&user)
+}
+
+func TestGuestIntendedAgentThreadIsNotHonouredForAdminLogin(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+
+	client.Get("/agent/chat/01a291ca-515d-7e38-bc6d-50aeb2edb111").AssertRedirect("/login")
+
+	client.Post("/login", url.Values{
+		"email":    {admin.Email},
+		"password": {"password"},
+	}).AssertRedirect("/admin").AssertAuthenticatedAs(&admin)
+}
+
 func TestGuestIsRedirectedFromCustomerPageToLogin(t *testing.T) {
 	client := tests.New(t)
 
@@ -125,5 +149,5 @@ func TestUsersCanLogOut(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Post("/logout", url.Values{}).AssertRedirect("/").AssertGuest()
+	client.ActingAs(&user).Post("/logout", url.Values{}).AssertRedirect("/login").AssertGuest()
 }
